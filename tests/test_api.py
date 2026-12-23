@@ -142,6 +142,20 @@ class CineDuoSmokeTests(CineDuoServer):
             self.assertEqual(status, 200)
             self.assertGreater(len(body), 100)
 
+    def test_partial_html_has_recovery_instructions(self):
+        page = self.folder / 'index.html'
+        original = page.read_bytes()
+        try:
+            page.write_bytes(original[:3700])
+            with self.assertRaises(HTTPError) as error:
+                urlopen(self.base + '/', timeout=4)
+            with error.exception as response:
+                self.assertEqual(response.code, 500)
+                self.assertIn('index.html', response.read().decode())
+            self.assertEqual(self.request('/api/export.json')[0], 200)
+        finally:
+            page.write_bytes(original)
+
 
 class SagaApiTests(CineDuoServer):
     def folders(self):

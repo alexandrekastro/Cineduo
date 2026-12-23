@@ -1,5 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
+let drawsReady=false;
 const state = { movies: [], settings: {has_key:false}, view:'tiers', month:null,
   term:'', sort:'manual', activeId:null, selectedSearch:null, syncBusy:false, actorsIncludeSeries:false, actorPhotos:new Map(), enrichingCast:false, cancelCast:false, sagas:[], selectedSaga:null, sagaBusy:false, sagaError:null, sagaLoading:false };
 const COLORS={10:'#fe5958',9:'#ffa22e',8:'#ffe054',7:'#94db6d',6:'#5fc9b0',5:'#6fc1e6',4:'#a3a0f3',3:'#d58ed0',2:'#9ba0b7',1:'#737a8e',0:'#575d6c'};
@@ -694,7 +695,7 @@ function render(){
   $('draws-container').classList.toggle('hidden',!drawing);
   $('library-search').closest('label').classList.toggle('hidden',drawing);
   $('library-label').textContent=drawing?'Sorteios':'Classificação';
-  if(!drawing)movieDraw.stop();
+  if(!drawing&&drawsReady)movieDraw.stop();
   $('months-view').classList.toggle('active',state.view==='months');
   $('months-container').classList.toggle('hidden',state.view!=='months');
   $('sort-select').classList.toggle('hidden',state.view!=='tiers');
@@ -1154,14 +1155,6 @@ function listeners(){
   $('tiers-view').addEventListener('click',()=>{state.view='tiers';render()});
   $('grid-view').addEventListener('click',()=>{state.view='grid';render()});
   $('actors-view').addEventListener('click',()=>{state.view='actors';render()});
-  movieDraw.init();
-  $('draws-view').addEventListener('click',()=>{
-    if(state.view==='draws')return movieDraw.home();
-    state.view='draws';
-    state.term=$('library-search').value='';
-    render();
-    document.querySelector('.library').scrollIntoView({block:'start',behavior:'instant'});
-  });
   $('months-view').addEventListener('click',()=>showMonths());
   $('months-container').addEventListener('click',e=>{
     const button=e.target.closest('[data-month]');
@@ -1201,9 +1194,41 @@ function listeners(){
     const trigger=e.target.closest('[data-play-trailer]');if(trigger)toggleTrailer();
   });
 }
+function initDraws(){
+  if(typeof movieDraw==='undefined'||typeof drawGame==='undefined'){
+    throw Error('Arquivos de sorteios ausentes.');
+  }
+  movieDraw.init();
+  $('draws-view').addEventListener('click',()=>{
+    if(state.view==='draws')return movieDraw.home();
+    state.view='draws';
+    state.term=$('library-search').value='';
+    render();
+    document.querySelector('.library').scrollIntoView({block:'start',behavior:'instant'});
+  });
+  drawsReady=true;
+  $('draws-view').disabled=false;
+}
+
 async function init(){
-  setScore('manual-score',null);setScore('edit-score',null);listeners();
-  try{state.settings=await api('/api/settings');await reload()}
-  catch(e){toast(e.message,'error');$('tiers-container').innerHTML='<p class="empty-search">O CineDuo não conseguiu se conectar ao banco de dados.</p>'}
+  const status=$('startup-status');
+  try{
+    setScore('manual-score',null);
+    setScore('edit-score',null);
+    listeners();
+    state.settings=await api('/api/settings');
+    await reload();
+  }catch(e){
+    console.error('Falha ao abrir o catálogo',e);
+    $('startup-message').textContent='Não foi possível abrir o catálogo. '+e.message;
+    return;
+  }
+  try{
+    initDraws();
+    status.classList.add('hidden');
+  }catch(e){
+    console.error('Falha ao abrir os sorteios',e);
+    $('startup-message').textContent='Catálogo disponível. Para ativar Sorteios, extraia draws.js e draw-games.js na pasta do app.py e reinicie o CineDuo.';
+  }
 }
 document.addEventListener('DOMContentLoaded',init);

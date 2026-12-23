@@ -43,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(body)))
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Cache-Control','no-store' if mime.startswith('application/json') else 'no-cache, max-age=0, must-revalidate')
+        self.send_header('Cache-Control','no-cache, must-revalidate' if mime.startswith('image/') else 'no-store')
         self.end_headers()
         try: self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError): pass
@@ -60,9 +60,15 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.respond({'error':'Caminho não encontrado.'},404); return
         if not filename.is_file(): self.respond({'error':'Arquivo não encontrado.'},404); return
-        typ=mimetypes.guess_type(str(filename))[0] or 'application/octet-stream'
-        if filename.suffix=='.js': typ='text/javascript'
-        self.respond(filename.read_bytes(),mime=typ+'; charset=utf-8' if typ.startswith('text/') else typ)
+        # Keep the app independent of Windows file associations for web assets.
+        types={'.html':'text/html', '.js':'text/javascript', '.css':'text/css'}
+        typ=types.get(filename.suffix) or mimetypes.guess_type(str(filename))[0] or 'application/octet-stream'
+        data=filename.read_bytes()
+        if filename.suffix=='.html' and not data.rstrip().endswith(b'</html>'):
+            self.respond('O arquivo index.html está incompleto. Feche o CineDuo e extraia o pacote '
+                         'inteiro na pasta do app.py. Preserve a pasta app_data.', 500, 'text/plain; charset=utf-8')
+            return
+        self.respond(data,mime=typ+'; charset=utf-8' if typ.startswith('text/') else typ)
 
     def parse_body(self):
         n=int(self.headers.get('Content-Length','0'))

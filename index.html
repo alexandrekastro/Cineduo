@@ -7,8 +7,8 @@
   <meta name="description" content="CineDuo: catálogo e ranking de filmes, séries, artistas e sagas.">
   <title>CineDuo — Catálogo e Ranking</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=1.16.0">
-  <link rel="stylesheet" href="/draws.css?v=1.16.0">
+  <link rel="stylesheet" href="/style.css?v=1.16.0-3">
+  <link rel="stylesheet" href="/draws.css?v=1.16.0-3">
 </head>
 <body>
 <div class="app-shell">
@@ -25,6 +25,23 @@
   </header>
 
   <main>
+    <div id="startup-status" class="progress" role="status">
+      <strong id="startup-message">Carregando o CineDuo…</strong>
+      <a href="/">Recarregar</a> · <a href="/api/export.json" download="CineDuo-backup.json">Baixar backup</a>
+      <noscript>Ative o JavaScript no navegador para abrir o catálogo.</noscript>
+    </div>
+    <script>
+      // This check must run even if the response ends before the app scripts.
+      document.addEventListener('DOMContentLoaded', ()=>{
+        if(typeof init==='function')return;
+        if(!location.search && !document.getElementById('catalog-script')){
+          location.replace('/?recarregar=1');
+          return;
+        }
+        document.getElementById('startup-message').textContent=
+          'A página não carregou por completo. Feche o CineDuo e extraia todos os arquivos na pasta do app.py. Preserve a pasta app_data.';
+      });
+    </script>
     <section class="intro">
       <div class="eyebrow"><span class="live-dot"></span> CINEDUO / PAINEL</div>
       <h1>Catálogo <em>&amp; Ranking</em></h1>
@@ -69,7 +86,7 @@
           <button class="pill-switch" id="actors-view" type="button" title="Veja quem mais apareceu nos filmes assistidos">♙ Ranking de artistas</button>
           <button class="pill-switch" id="sagas-view" type="button" title="Franquias, trilogias e filmes que ainda faltam cadastrar">▣ Sagas e trilogias</button>
           <button class="pill-switch" id="months-view" type="button">★ Meses premiados</button>
-          <button class="pill-switch" id="draws-view" type="button">⚄ Sorteios</button>
+          <button class="pill-switch" id="draws-view" type="button" disabled>⚄ Sorteios</button>
           <select class="select sort-select" id="sort-select" aria-label="Ordenar filmes">
             <option value="manual">Minha ordem</option>
             <option value="title">Título (A–Z)</option>
@@ -260,8 +277,8 @@
   </section>
 </div>
 <div id="toast" role="status" aria-live="polite" class="toast hidden"></div>
-<script src="/draw-games.js?v=1.16.0-2" defer></script>
-<script src="/draws.js?v=1.16.0" defer></script>
-<script src="/app.js?v=1.16.0" defer></script>
+<script src="/draw-games.js?v=1.16.0-3" defer></script>
+<script src="/draws.js?v=1.16.0-3" defer></script>
+<script id="catalog-script" src="/app.js?v=1.16.0-3" defer></script>
 </body>
 </html>

@@ -91,6 +91,10 @@ Use **Editar pasta** to rename a folder. Removing a movie from a folder or delet
 
 The JSON backup includes movies, watch dates, folder customizations, and saved draws. Restoring a full backup replaces the catalog and draws. An older backup without a draws field preserves your lists. A backup containing only draws preserves your catalog. The full `app_data/` copy also preserves local settings, API keys, and cached posters. Keep it private.
 
+### If the catalog does not load
+
+If the counters stay blank and the tabs are missing, reload with **Ctrl+F5**. If the problem persists, stop CineDuo with **Ctrl+C**, make a private copy of `app_data/`, and extract the entire package beside `app.py`. Start CineDuo from the extracted folder. If only the draw scripts are missing, the rest of the catalog remains available.
+
 ## Running the tests
 
 Run these commands from the repository root with Python 3.11+ and Node.js 22+. Node.js is only needed for JavaScript checks.
@@ -100,7 +104,7 @@ python -m unittest discover -s tests -v
 node --check app.js
 node --check draws.js
 node --check draw-games.js
-node --test tests/months.test.js tests/draws.test.js
+node --test tests/months.test.js tests/draws.test.js tests/startup.test.js
 ```
 
 ## Privacy and usage
