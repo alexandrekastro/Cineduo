@@ -10,6 +10,8 @@ CineDuo began as a movie list I maintained with my girlfriend in a notepad. I de
 - **Two ranking views:** movies grouped by personal score and an overall numbered ranking.
 - **Actor ranking:** appearances across cataloged titles, with portraits and search.
 - **Franchise collections:** sequels, prequels, missing entries, and automatically calculated rating averages.
+- **Editable folders:** create or rename a folder, insert catalog movies or pending titles at a chosen position, and remove entries without deleting movies. The same controls work for detected franchises, including the MCU.
+- **Meses premiados** groups movies by the month and year in **Quando vimos**. Each card shows a count and highlights viewing days. **Filmes sem data** collects undated movies. Both views exclude series.
 - **Movie and series details:** posters, cast, descriptions, trailers, personal ratings, and notes.
 - **API integrations:** OMDb for IMDb ratings and Metascore; TMDb for additional movie metadata and collections.
 

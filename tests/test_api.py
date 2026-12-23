@@ -18,7 +18,7 @@ from urllib.request import Request, urlopen
 SOURCE = Path(__file__).resolve().parents[1]
 
 
-class CineDuoSmokeTests(unittest.TestCase):
+class CineDuoServer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix="cineduo-smoke-")
@@ -73,6 +73,8 @@ class CineDuoSmokeTests(unittest.TestCase):
         except HTTPError as ex:
             return ex.code, json.loads(ex.read())
 
+
+class CineDuoSmokeTests(CineDuoServer):
     def test_catalog_and_ranking_without_external_services(self):
         status, movies = self.request("/api/movies")
         self.assertEqual(status, 200)
@@ -134,6 +136,64 @@ class CineDuoSmokeTests(unittest.TestCase):
             status, body = self.request(path)
             self.assertEqual(status, 200)
             self.assertGreater(len(body), 100)
+
+
+class SagaApiTests(CineDuoServer):
+    def api(self, path, data=None, method=None):
+        status, body = self.request(path, data, method)
+        self.assertEqual(status, 200, body)
+        return body
+
+    def folders(self):
+        return {s['key']: s for s in self.api('/api/sagas')['sagas']}
+
+    def test_customization_and_backup(self):
+        spider = self.api('/api/movies', {'title':'Spider-Man: Brand New Day', 'year':'2026'})
+        movie = self.api('/api/movies', {'title':'Extra', 'personal_rating':8, 'watched_on':'2026-12-31'})
+        series = self.api('/api/movies', {'title':'Series', 'content_type':'series'})
+        key = 'known:mcu'
+        mcu = self.folders()[key]
+        self.assertEqual(mcu['total'], 39)
+        self.assertEqual(mcu['parts'][-2]['movie']['id'], spider['id'])
+        last = mcu['parts'][-1]
+        self.assertIn('Doomsday', last['title'])
+        self.assertIsNone(last['movie'])
+        self.api('/api/sagas', {'key':key, 'name':'Nossa Marvel'}, 'PATCH')
+        self.api('/api/sagas/part', {'key':key, 'movie_id':movie['id'], 'after':mcu['parts'][-2]['part_key']})
+        for duplicate in (movie, spider, series):
+            status, _ = self.request('/api/sagas/part', {'key':key, 'movie_id':duplicate['id']})
+            self.assertEqual(status, 400)
+        self.assertEqual(self.folders()[key]['parts'][-2]['title'], 'Extra')
+        self.api('/api/sagas/reorder', {'key':key, 'index':38, 'action':'down'})
+        self.api('/api/sagas/part', {'key':key, 'part_key':mcu['parts'][0]['part_key']}, 'DELETE')
+        self.api('/api/movies/'+str(movie['id']), {'title':'Extra editado'}, 'PATCH')
+        self.api('/api/sagas', {'key':'known:spider-man-holland'}, 'DELETE')
+        backup = self.api('/api/export.json')
+        self.api('/api/import', {'filename':'backup.json', 'mode':'replace', 'content':json.dumps(backup)})
+        folders = self.folders()
+        self.assertNotIn('known:spider-man-holland', folders)
+        restored = folders[key]
+        self.assertEqual(restored['name'], 'Nossa Marvel')
+        self.assertEqual(restored['total'], 39)
+        self.assertEqual(restored['parts'][-2]['title'], last['title'])
+        self.assertEqual(restored['parts'][-1]['movie']['title'], 'Extra editado')
+        self.assertEqual(restored['movie_average'], 8)
+        self.api('/api/sagas', {'key':key}, 'DELETE')
+        self.assertNotIn(key, self.folders())
+        movies = self.api('/api/movies')
+        self.assertEqual(len(movies), 3)
+        self.assertEqual(next(m for m in movies if m['title']=='Extra editado')['watched_on'], '2026-12-31')
+
+    def test_manual_folder(self):
+        key = self.api('/api/sagas', {'name':'Maratona'})['key']
+        self.api('/api/sagas/part', {'key':key, 'title':'Próximo', 'year':'2027'})
+        self.api('/api/sagas/part', {'key':key, 'title':'Primeiro', 'after':''})
+        parts = self.folders()[key]['parts']
+        self.assertEqual([p['title'] for p in parts], ['Primeiro', 'Próximo'])
+        self.api('/api/sagas/part', {'key':key, 'part_key':parts[0]['part_key']}, 'DELETE')
+        self.assertEqual(self.folders()[key]['total'], 1)
+        self.api('/api/sagas', {'key':key}, 'DELETE')
+        self.assertNotIn(key, self.folders())
 
 
 if __name__ == "__main__":

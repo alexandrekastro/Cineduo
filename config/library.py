@@ -255,6 +255,7 @@ def import_data(filename, content, mode='merge'):
               'personal_rating':score,'imdb_id':mid,'trailer_url':pick('trailer url','trailer','link do trailer'),
               'imdb_rating':pick('imdb rating','imdbrating'),
               'notes':pick('notes','description','observacoes','comentario') or '',
+              'watched_on':pick('watched on','quando vimos','data assistida'),
               'genre':pick('genres','genre','genero'),
               'runtime':pick('runtime mins','runtime'),
               'poster':pick('poster','poster url','capa')})
@@ -264,6 +265,7 @@ def import_data(filename, content, mode='merge'):
         with connection() as db:
             db.execute('DELETE FROM verified_movie_cast')
             db.execute('DELETE FROM manual_movie_cast')
+            db.execute('DELETE FROM saga_exclusions')
             db.execute('DELETE FROM saga_part_order')
             db.execute('DELETE FROM movie_tmdb')
             db.execute('DELETE FROM saga_parts')
@@ -274,6 +276,7 @@ def import_data(filename, content, mode='merge'):
             if f.is_file(): f.unlink(missing_ok=True)
     inserted=0; skipped=0; problems=[]
     restored_top3=[]
+    restored_ids={}
     for data in incoming[:2000]:
         try:
             if not isinstance(data,dict): skipped+=1; continue
@@ -291,6 +294,8 @@ def import_data(filename, content, mode='merge'):
             fields['title']=title
             if m: fields['imdb_id']=m
             newly_added=add_movie(fields)
+            if is_backup and isinstance(data.get('id'),int):
+                restored_ids[data['id']]=newly_added['id']
             if is_backup and data.get('top3_position') is not None:
                 try:
                     place=int(data['top3_position'])
@@ -320,20 +325,25 @@ def import_data(filename, content, mode='merge'):
                     rating=item.get('rating')
                     try:rating=parse_rating(rating)
                     except ValueError:rating=None
-                    db.execute('INSERT OR IGNORE INTO saga_folders(saga_key,name,source,tmdb_collection_id,rating,hidden,created_at) VALUES(?,?,?,?,?,?,?)',
+                    db.execute('INSERT OR IGNORE INTO saga_folders(saga_key,name,source,tmdb_collection_id,rating,hidden,created_at,customized) VALUES(?,?,?,?,?,?,?,?)',
                                (key,name,source,item.get('tmdb_collection_id') if isinstance(item.get('tmdb_collection_id'),int) else None,
-                                rating,0,now()))
+                                rating,int(item.get('hidden')==1),now(),int(item.get('customized')==1)))
                     imported.add(key)
+                for item in (doc.get('saga_exclusions') or [])[:3000]:
+                    if not isinstance(item,dict) or item.get('saga_key') not in imported:continue
+                    db.execute('INSERT OR IGNORE INTO saga_exclusions VALUES(?,?)',
+                               (item['saga_key'],str(item.get('part_key') or '')[:300]))
                 for item in (doc.get('saga_parts') or [])[:3000]:
                     if not isinstance(item,dict) or item.get('saga_key') not in imported:continue
-                    title=str(item.get('title') or '')[:220]
+                    title=str(item.get('title') or '')[:250]
                     if not title:continue
                     imdb_id=item.get('imdb_id')
                     if imdb_id and not re.fullmatch(r'tt\d{7,10}',str(imdb_id)):imdb_id=None
                     tmdb_id=item.get('tmdb_id') if isinstance(item.get('tmdb_id'),int) else None
-                    db.execute('INSERT INTO saga_parts(saga_key,title,year,imdb_id,tmdb_id,poster,part_order) VALUES(?,?,?,?,?,?,?)',
+                    db.execute('INSERT INTO saga_parts(saga_key,title,year,imdb_id,tmdb_id,poster,part_order,movie_id) VALUES(?,?,?,?,?,?,?,?)',
                         (item['saga_key'],title,str(item.get('year') or '')[:4],imdb_id,tmdb_id,
-                         str(item.get('poster') or '')[:500] or None,int(item.get('part_order') or 0)))
+                         str(item.get('poster') or '')[:500] or None,int(item.get('part_order') or 0),
+                         restored_ids.get(item.get('movie_id')) if isinstance(item.get('movie_id'),int) else None))
                 for item in (doc.get('actor_photos') or [])[:3000]:
                     if not isinstance(item,dict):continue
                     key=safe_title(str(item.get('artist_key') or ''))

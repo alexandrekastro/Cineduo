@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const state = { movies: [], settings: {has_key:false}, view:'tiers',
+const state = { movies: [], settings: {has_key:false}, view:'tiers', month:null,
   term:'', sort:'manual', activeId:null, selectedSearch:null, syncBusy:false, actorsIncludeSeries:false, actorPhotos:new Map(), enrichingCast:false, cancelCast:false, sagas:[], selectedSaga:null, sagaBusy:false, sagaError:null, sagaLoading:false };
 const COLORS={10:'#fe5958',9:'#ffa22e',8:'#ffe054',7:'#94db6d',6:'#5fc9b0',5:'#6fc1e6',4:'#a3a0f3',3:'#d58ed0',2:'#9ba0b7',1:'#737a8e',0:'#575d6c'};
 const TITLES={10:'EXCEPCIONAL',9:'INCRÍVEL',8:'MUITO BOM',7:'BOM',6:'LEGAL',5:'REGULAR',4:'FRACO',3:'RUIM',2:'MUITO RUIM',1:'PÉSSIMO',0:'NÃO CURTIMOS'};
@@ -361,7 +361,7 @@ function sagaAverageChips(folder,compact=false){
 }
 function sagaFolders(){
   const q=norm(state.term);
-  const list=state.sagas.filter(x=>!q||norm(x.name).includes(q)||x.parts.some(p=>norm(p.title).includes(q)));
+  const list=state.sagas.filter(x=>!q||norm(x.name).includes(q)||x.parts.some(p=>norm([p.title,p.movie?.title,p.movie?.original_title,...(p.aliases||[])].join(' ')).includes(q)));
   if(!list.length)return '<div class="empty-search">Nenhuma saga corresponde à busca. Clique em “Descobrir mais sagas” para consultar a TMDb, ou crie uma pasta manualmente.</div>';
   return `<div class="saga-folder-grid">${list.map((f,idx)=>{
     const previews=[...f.parts].filter(p=>p.movie).slice(0,3);
@@ -372,7 +372,7 @@ function sagaFolders(){
     const percentage=f.total?Math.round(f.registered/f.total*100):0;
     return `<button type="button" class="saga-folder ${f.complete?'saga-folder-complete':''}" data-saga-open="${h(f.key)}" aria-label="Abrir saga ${h(f.name)}">
       <div class="saga-folder-preview"><div class="saga-collage">${cards}</div><span class="saga-folder-count">${f.registered}/${f.total}</span>${f.complete?'<span class="saga-complete-emblem">★ SAGA COMPLETA</span>':''}</div>
-      <div class="saga-folder-info"><strong>${f.movie_average!==null?`<span class="saga-rank-index">${idx+1}º</span> `:''}${h(f.name)}</strong><span>${f.complete?'✓ Todos os filmes cadastrados':f.missing?`${f.missing} ${f.missing===1?'título ainda não cadastrado':'títulos ainda não cadastrados'}`:'Pasta sem capítulos'}</span></div>
+      <div class="saga-folder-info"><strong>${f.movie_average!==null?`<span class="saga-rank-index">${idx+1}º</span> `:''}${h(f.name)}</strong><span>${f.complete?'✓ Todos os filmes cadastrados':f.missing?`${f.missing} ${f.missing===1?'título ainda não cadastrado':'títulos ainda não cadastrados'}`:f.total?'Todos os filmes cadastrados':'Pasta sem capítulos'}</span></div>
       <div class="saga-meter"><span style="width:${percentage}%"></span></div>
       ${sagaAverageChips(f,true)}
       <div class="saga-folder-footer"><span>▣ ${f.order_basis==='story'?'🕰 Cronologia da história':f.order_basis==='custom'?'🕰 Ordem personalizada':f.source==='manual'?'Criada por vocês':f.source==='tmdb'?'TMDb · ordem ajustável':'Coleção identificada'}</span><span>${f.complete?'★ Completa':'Médias dos cadastrados'}</span></div>
@@ -391,12 +391,9 @@ function sagaDetailsMarkup(saga){
          <button type="button" data-saga-move="up" data-saga-index="${i}" ${i===0?'disabled':''} title="Anterior na cronologia">↑</button>
          <button type="button" data-saga-move="down" data-saga-index="${i}" ${i===saga.parts.length-1?'disabled':''} title="Posterior na cronologia">↓</button>
        </div>
-       <button type="button" class="btn ${seen?'ghost':'outline'} saga-part-action" ${seen?`data-open="${part.movie.id}"`:`data-saga-add="${h(saga.key)}" data-saga-index="${i}"`}>${seen?'Abrir ficha':'＋ Adicionar'}</button></div>
+       <button type="button" class="btn ${seen?'ghost':'outline'} saga-part-action" ${seen?`data-open="${part.movie.id}"`:`data-saga-add="${h(saga.key)}" data-saga-index="${i}"`}>${seen?'Abrir ficha':'＋ Cadastrar'}</button>
+       <button class="saga-remove" type="button" data-saga-remove="${i}" aria-label="Retirar ${h(part.movie?.title||part.title)} da pasta" title="Retirar da pasta">×</button></div>
     </div>`}).join('');
-  const manual=saga.source==='manual'?`<form id="saga-part-form" class="saga-add-form">
-      <strong>Adicionar capítulo à pasta</strong><div class="two-col"><label class="field"><span>Título</span><input id="saga-part-title" required placeholder="Título do filme"></label><label class="field"><span>Ano (opcional)</span><input id="saga-part-year" maxlength="4" placeholder="2026"></label></div>
-      <label class="field"><span>ID IMDb (opcional)</span><input id="saga-part-id" placeholder="tt1234567"></label><button type="submit" class="btn outline">＋ Adicionar capítulo</button>
-    </form>`:'';
   const orderHelp=saga.order_basis==='story'
     ?'Ordem cronológica da história (acontecimentos principais).'
     :saga.order_basis==='custom'?'Ordem da história ajustada por vocês.'
@@ -406,12 +403,26 @@ function sagaDetailsMarkup(saga){
     <div><div class="saga-progress-numbers"><strong>${saga.registered}</strong> de <strong>${saga.total}</strong> no ranking ${saga.complete?'<span class="saga-detail-complete">★ Completa</span>':''}</div>
     <p><strong>🕰 Ordem dos capítulos:</strong> ${h(orderHelp)} As médias usam apenas filmes cadastrados e com nota. Os escurecidos ainda não foram adicionados.</p></div>
     ${sagaAverageChips(saga)}
-  </div><div class="saga-parts-list">${rows||'<p class="note-info">Pasta vazia. Adicione o primeiro filme abaixo.</p>'}</div>${manual}`;
+  </div>
+  <div class="saga-buttons">
+    <button class="btn primary" type="button" id="saga-add-film">＋ Adicionar filme</button>
+    <button class="btn ghost" type="button" id="saga-edit">Editar pasta</button>
+    <button class="btn danger" type="button" id="saga-delete">Excluir pasta</button>
+  </div>
+  <div class="saga-parts-list">${rows||'<p class="note-info">Pasta vazia. Adicione o primeiro filme para começar.</p>'}</div>`;
 }
-async function openSaga(key){
+function openSaga(key, keepScroll=false){
   const saga=state.sagas.find(s=>s.key===key);if(!saga)return toast('Atualize a lista de sagas.','error');
   state.selectedSaga=key;$('saga-modal-title').textContent=saga.name;
+  $('modal-saga').classList.remove('editing');
   $('saga-modal-content').innerHTML=sagaDetailsMarkup(saga);
+  if(!keepScroll)$('modal-saga').scrollTop=0;
+  $('saga-add-film').onclick=()=>addSagaPart(saga);
+  $('saga-edit').onclick=()=>editSagaName(saga);
+  $('saga-delete').onclick=()=>confirmSagaRemoval(saga);
+  document.querySelectorAll('[data-saga-remove]').forEach(button=>{
+    button.onclick=()=>confirmSagaRemoval(saga,saga.parts[button.dataset.sagaRemove]);
+  });
   openModal('saga');
 }
 async function moveSagaPart(index,action){
@@ -419,7 +430,7 @@ async function moveSagaPart(index,action){
   const key=state.selectedSaga;
   try{
     await api('/api/sagas/reorder','POST',{key,index,action});
-    await loadSagas();render();openSaga(key);
+    await loadSagas();render();openSaga(key,true);
     toast('Ordem da saga atualizada.');
   }catch(e){toast('Não foi possível reordenar: '+e.message,'error')}
 }
@@ -453,14 +464,116 @@ async function scanSagas(){
   }catch(e){progressFinish(task,'Não foi possível descobrir novas sagas.',e.message,true);toast(e.message,'error')}
   finally{state.sagaBusy=false;state.sagaCancel=false;btn.textContent='↻ Descobrir mais sagas'}
 }
-async function createSaga(){
-  const name=prompt('Qual o nome da nova saga ou trilogia?');if(!name||!name.trim())return;
-  try{const folder=await api('/api/sagas','POST',{name:name.trim()});await loadSagas();render();openSaga(folder.key);
-      toast('Pasta criada! Adicione os capítulos.')}catch(e){toast(e.message,'error')}
+function showSagaForm(title, fields, label, save, danger=false){
+  const key=state.selectedSaga;
+  const scroll=$('modal-saga').scrollTop;
+  $('saga-modal-title').textContent=title;
+  $('modal-saga').classList.add('editing');
+  $('saga-modal-content').innerHTML=`<form id="saga-editor">
+    ${fields}
+    <div class="saga-buttons">
+      <button type="button" class="btn ghost" id="saga-cancel">Cancelar</button>
+      <button type="submit" class="btn ${danger?'danger':'primary'}">${label}</button>
+    </div>
+  </form>`;
+  openModal('saga');
+  $('modal-saga').scrollTop=0;
+  const form=$('saga-editor');
+  form.querySelector('input,select,button').focus();
+  $('saga-cancel').onclick=()=>{
+    if(!key)return closeModal();
+    openSaga(key);
+    $('modal-saga').scrollTop=scroll;
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const submit=form.querySelector('[type="submit"]');
+    submit.disabled=true;
+    try{
+      const next=await save();
+      await loadSagas();
+      render();
+      if(form!==$('saga-editor')||$('modal-backdrop').classList.contains('hidden'))return;
+      if(next)openSaga(next);
+      else closeModal();
+      toast(danger?(next?'Filme retirado da pasta.':'Pasta excluída. Os filmes continuam no catálogo.'):'Pasta salva!');
+    }catch(error){toast(error.message,'error')}
+    finally{submit.disabled=false}
+  };
 }
-async function addSagaPart(e){e.preventDefault();const key=state.selectedSaga;if(!key)return;
-  try{await api('/api/sagas/part','POST',{key,title:val('saga-part-title'),year:val('saga-part-year'),imdb_id:val('saga-part-id')});
-    await loadSagas();render();openSaga(key);toast('Capítulo incluído na pasta!');}catch(err){toast(err.message,'error')}
+
+function editSagaName(saga){
+  state.selectedSaga=saga?.key||null;
+  showSagaForm(saga?'Editar pasta':'Criar pasta',`
+    <div class="field">
+      <label for="saga-name">Nome da pasta</label>
+      <input id="saga-name" required minlength="2" maxlength="100" autocomplete="off"
+        value="${h(saga?.name)}" placeholder="Ex. Maratona de dezembro">
+      <small>${saga?'Os filmes e a ordem atual serão mantidos.':'Depois de criar a pasta, adicione filmes e escolha a ordem da maratona.'}</small>
+    </div>`,saga?'Salvar alterações':'Criar pasta',async()=>{
+      const folder=await api('/api/sagas',saga?'PATCH':'POST',{key:saga?.key,name:val('saga-name')});
+      return folder.key;
+    });
+}
+
+function confirmSagaRemoval(saga,part){
+  const title=part?'Retirar filme da pasta?':'Excluir pasta?';
+  const message=part?`Retirar <strong>${h(part.movie?.title||part.title)}</strong> de “${h(saga.name)}”?`
+    :`Excluir a pasta <strong>${h(saga.name)}</strong> e sua ordem de filmes?`;
+  showSagaForm(title,`<p>${message}</p><p>Os filmes, as notas e as datas continuam no catálogo.</p>`,
+    part?'Retirar filme':'Excluir pasta',async()=>{
+      await api(part?'/api/sagas/part':'/api/sagas','DELETE',{key:saga.key,part_key:part?.part_key});
+      return part?saga.key:null;
+    },true);
+}
+
+function addSagaPart(saga){
+  const included=new Set(saga.parts.map(p=>p.movie?.id));
+  const movies=state.movies.filter(m=>m.content_type!=='series'&&!included.has(m.id))
+    .sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
+  const options=movies.map(m=>`<option value="${m.id}">${h(m.title)}${m.year?' ('+h(m.year)+')':''}</option>`).join('');
+  const positions=saga.parts.map((p,i)=>`<option value="${h(p.part_key)}">Depois de ${i+1}. ${h(p.movie?.title||p.title)}</option>`).join('');
+  showSagaForm('Adicionar filme à pasta',`
+    <p class="saga-destination">${h(saga.name)}</p>
+    <div class="tabs">
+      <button type="button" class="tab" id="saga-catalog-tab" ${movies.length?'':'disabled'}>Do catálogo</button>
+      <button type="button" class="tab" id="saga-manual-tab">Inserir manualmente</button>
+    </div>
+    <div class="field" id="saga-catalog-fields">
+      <label for="saga-movie">Filme do catálogo</label>
+      <select id="saga-movie" required><option value="">Escolha um filme</option>${options}</select>
+    </div>
+    <fieldset id="saga-manual-fields">
+      <div class="field"><label for="saga-part-title">Título do filme</label><input id="saga-part-title" required maxlength="250"></div>
+      <div class="two-col">
+        <div class="field"><label for="saga-part-year">Ano (opcional)</label><input id="saga-part-year" inputmode="numeric" maxlength="4" placeholder="2026"></div>
+        <div class="field"><label for="saga-part-id">ID IMDb (opcional)</label><input id="saga-part-id" placeholder="tt1234567"></div>
+      </div>
+      <p>Filmes que ainda não estão no catálogo aparecem como pendentes na pasta.</p>
+    </fieldset>
+    <div class="field ${positions?'':'hidden'}">
+      <label for="saga-position">Posição na saga</label>
+      <select id="saga-position"><option value="end">No final</option><option value="">No início</option>${positions}</select>
+    </div>`,'Adicionar filme',async()=>{
+      const body=$('saga-movie').disabled
+        ?{title:val('saga-part-title'),year:val('saga-part-year'),imdb_id:val('saga-part-id')}
+        :{movie_id:Number(val('saga-movie'))};
+      const after=val('saga-position');
+      await api('/api/sagas/part','POST',{key:saga.key,...body,after:after==='end'?null:after});
+      return saga.key;
+    });
+  function switchMode(manual){
+    $('saga-manual-tab').classList.toggle('active',manual);
+    $('saga-catalog-tab').classList.toggle('active',!manual);
+    $('saga-catalog-fields').classList.toggle('hidden',manual);
+    $('saga-movie').disabled=manual;
+    $('saga-manual-fields').classList.toggle('hidden',!manual);
+    $('saga-manual-fields').disabled=!manual;
+    $(manual?'saga-part-title':'saga-movie').focus();
+  }
+  $('saga-catalog-tab').onclick=()=>switchMode(false);
+  $('saga-manual-tab').onclick=()=>switchMode(true);
+  switchMode(!movies.length);
 }
 async function addMissingSagaFilm(key,index){
   const folder=state.sagas.find(s=>s.key===key);const part=folder?.parts?.[index];if(!part)return;
@@ -485,6 +598,81 @@ function actorMovieSelect(){
   if([...sel.options].some(o=>o.value===previous))sel.value=previous;
 }
 
+const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+  'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+function watchedMonth(movie){
+  // A data da ficha é um dia do calendário, sem conversão para o fuso local.
+  const day=movie.watched_on;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return 'undated';
+  const date=new Date(day+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().startsWith(day)?day.slice(0,7):'undated';
+}
+function monthLabel(key){
+  if(key==='undated')return 'Filmes sem data';
+  const [year,month]=key.split('-');
+  return monthNames[Number(month)-1]+' '+year;
+}
+function filmCountLabel(n){
+  return n+' '+(n===1?'filme':'filmes');
+}
+function monthCalendar(key,movies){
+  if(key==='undated')return '<span class="month-unknown" aria-hidden="true">?</span>';
+  const days=new Set(movies.map(m=>Number(m.watched_on.slice(-2))));
+  const first=new Date(key+'-01T00:00:00Z');
+  const offset=first.getUTCDay();
+  first.setUTCMonth(first.getUTCMonth()+1,0);
+  const cells=Array.from({length:first.getUTCDate()},(_,i)=>
+    `<span class="${days.has(i+1)?'watched-day':''}">${i+1}</span>`);
+  return `<span class="month-calendar" aria-hidden="true" style="--start:${offset+1}">${cells.join('')}</span>`;
+}
+function renderMonths(){
+  const container=$('months-container');
+  const groups=new Map([['undated',[]]]);
+  const term=norm(state.term.trim());
+  for(const movie of state.movies){
+    if(movie.content_type==='series')continue;
+    const key=watchedMonth(movie);
+    if(!norm([monthLabel(key),movie.title,movie.original_title].join(' ')).includes(term))continue;
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(movie);
+  }
+  const keys=[...groups.keys()].filter(k=>k!=='undated').sort().reverse();
+  if(!term||groups.get('undated').length||norm(monthLabel('undated')).includes(term))keys.push('undated');
+  const selected=state.month;
+  if(selected&&!groups.has(selected)&&!term)state.month=null;
+  const count=state.month?(groups.get(selected)||[]).length:keys.reduce((n,k)=>n+groups.get(k).length,0);
+  $('current-count').textContent='('+filmCountLabel(count)+')';
+  if(state.month){
+    const movies=groups.get(selected)||[];
+    if(selected!=='undated')movies.sort((a,b)=>b.watched_on.localeCompare(a.watched_on));
+    const cards=movies.map(movie=>{
+      const date=selected==='undated'?'Sem data':movie.watched_on.split('-').reverse().join('/');
+      return `<div class="month-film">${movieCard(movie)}<span>${date}</span></div>`;
+    }).join('');
+    container.innerHTML=`<div class="month-heading">
+      <button type="button" class="btn ghost" data-month="">← Todos os meses</button>
+      <h3>${monthLabel(selected)} <small>· ${filmCountLabel(count)}</small></h3>
+    </div>${cards?`<div class="all-grid">${cards}</div>`:
+      `<p class="empty-search">${term?'Nenhum filme corresponde à busca.':'Todos os filmes têm data.'}</p>`}`;
+    return;
+  }
+  const cards=keys.map(key=>`<button type="button" data-month="${key}" class="month-card">
+    <span class="month-copy"><strong>${monthLabel(key)}</strong>
+      <span>${filmCountLabel(groups.get(key).length)} <b aria-hidden="true">→</b></span>
+    </span>${monthCalendar(key,groups.get(key))}
+  </button>`).join('');
+  container.innerHTML=`<div class="month-heading"><h3>Meses premiados</h3>
+    <span>Os dias em amarelo mostram quando vocês viram filmes. Edite “Quando vimos” na ficha de cada filme.</span></div>
+    ${cards?`<div class="month-grid">${cards}</div>`:'<p class="empty-search">Nenhum mês ou filme encontrado.</p>'}`;
+}
+function showMonths(key=null){
+  state.view='months';
+  state.month=key;
+  if(!key)state.term=$('library-search').value='';
+  render();
+}
+
 function render(){
   const all=state.movies;
   const scored=all.filter(m=>m.personal_rating!==null);
@@ -501,8 +689,10 @@ function render(){
   $('grid-view').classList.toggle('active',state.view==='grid');
   $('actors-view').classList.toggle('active',state.view==='actors');
   $('sagas-view').classList.toggle('active',state.view==='sagas');
+  $('months-view').classList.toggle('active',state.view==='months');
+  $('months-container').classList.toggle('hidden',state.view!=='months');
   $('sort-select').classList.toggle('hidden',state.view!=='tiers');
-  $('refresh-all').classList.toggle('hidden',state.view==='actors'||state.view==='sagas');
+  $('refresh-all').classList.toggle('hidden',!['tiers','grid'].includes(state.view));
   $('saga-head-actions').classList.toggle('hidden',state.view!=='sagas');
   $('enrich-actors').classList.toggle('hidden',state.view!=='actors');
   $('actors-options').classList.toggle('hidden',state.view!=='actors');
@@ -513,7 +703,10 @@ function render(){
   $('artists-container').classList.toggle('hidden',state.view!=='actors');
   $('sagas-container').classList.toggle('hidden',state.view!=='sagas');
   $('library-search').placeholder=state.view==='actors'?'Buscar artista ou obra assistida...':state.view==='sagas'?'Buscar saga ou capítulo...':'Buscar filme ou série no nosso ranking...';
-  if(state.view==='sagas'){
+  if(state.view==='months'){
+    $('library-search').placeholder=state.month?'Buscar filme neste grupo...':'Buscar mês, ano ou filme...';
+    renderMonths();
+  }else if(state.view==='sagas'){
     $('current-count').textContent=`(${state.sagas.length} pastas)`;
     $('sagas-container').innerHTML=state.sagaLoading
       ?'<div class="saga-loading" role="status">⏳ Buscando as pastas de sagas...</div>'
@@ -602,6 +795,7 @@ async function changeTop3(id,action){
 }
 
 function openModal(name){
+  $('toast').classList.add('hidden');
   $('modal-backdrop').classList.remove('hidden');$('modal-backdrop').setAttribute('aria-hidden','false');
   ['add','detail','settings','saga','artist'].forEach(n=>{ $('modal-'+n).classList.toggle('hidden',n!==name) });
   document.body.style.overflow='hidden';
@@ -686,7 +880,7 @@ async function addManual(e){
     const m=await api('/api/movies','POST',{title:val('manual-title'),year:val('manual-year')||null,
       imdb_id:val('manual-imdb')||null,poster:val('manual-poster')||null,plot:val('manual-plot')||null,
       trailer_url:val('manual-trailer')||null,content_type:val('manual-type'),actors:val('manual-actors')||null,
-      personal_rating:scoreFrom('manual-score'),notes:val('manual-notes')});
+      personal_rating:scoreFrom('manual-score'),watched_on:val('manual-date')||null,notes:val('manual-notes')});
     await reload();closeModal();toast('Título adicionado!');
     if(state.settings.has_key&&m.imdb_id){try{await api('/api/movies/'+m.id+'/sync','POST');await reload()}catch{}}
   }catch(err){toast(err.message,'error')}
@@ -943,11 +1137,18 @@ function listeners(){
   $('tiers-view').addEventListener('click',()=>{state.view='tiers';render()});
   $('grid-view').addEventListener('click',()=>{state.view='grid';render()});
   $('actors-view').addEventListener('click',()=>{state.view='actors';render()});
+  $('months-view').addEventListener('click',()=>showMonths());
+  $('months-container').addEventListener('click',e=>{
+    const button=e.target.closest('[data-month]');
+    if(button){
+      showMonths(button.dataset.month||null);
+      $('months-container').scrollIntoView({block:'nearest'});
+    }
+  });
   $('sagas-view').addEventListener('click',showSagas);
   $('scan-sagas').addEventListener('click',scanSagas);
-  $('create-saga').addEventListener('click',createSaga);
+  $('create-saga').addEventListener('click',()=>editSagaName());
   $('actor-manual-form').addEventListener('submit',saveArtistManual);
-  $('modal-saga').addEventListener('submit',e=>{if(e.target.id==='saga-part-form')addSagaPart(e)});
   $('actors-include-series').addEventListener('change',e=>{state.actorsIncludeSeries=e.target.checked;render()});
   $('enrich-actors').addEventListener('click',enrichAllCast);
   $('detail-top3').addEventListener('click',()=>{if(state.activeId!==null){

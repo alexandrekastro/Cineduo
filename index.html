@@ -46,7 +46,7 @@
           <button type="button" class="btn ghost hidden" id="enrich-actors" title="Completar elencos e fotos pela TMDb">↻ Completar elencos</button>
           <div id="saga-head-actions" class="saga-head-actions hidden" aria-label="Ações das sagas">
             <button id="scan-sagas" type="button" class="btn outline">↻ Descobrir mais sagas</button>
-            <button id="create-saga" type="button" class="btn ghost">＋ Criar pasta manual</button>
+            <button id="create-saga" type="button" class="btn ghost">＋ Criar pasta</button>
           </div>
         </div>
       </div>
@@ -67,6 +67,7 @@
           <button class="pill-switch" id="grid-view" type="button" title="Ranking completo em ordem, do 1º até o último">≡ Ranking geral</button>
           <button class="pill-switch" id="actors-view" type="button" title="Veja quem mais apareceu nos filmes assistidos">♙ Ranking de artistas</button>
           <button class="pill-switch" id="sagas-view" type="button" title="Franquias, trilogias e filmes que ainda faltam cadastrar">▣ Sagas e trilogias</button>
+          <button class="pill-switch" id="months-view" type="button">★ Meses premiados</button>
           <select class="select sort-select" id="sort-select" aria-label="Ordenar filmes">
             <option value="manual">Minha ordem</option>
             <option value="title">Título (A–Z)</option>
@@ -80,6 +81,7 @@
       <div id="sagas-options" class="sagas-options hidden">
         <div><strong>Pastas de filmes relacionados</strong><small>Filmes com capa colorida já estão no ranking. Cartazes escurecidos ainda não foram cadastrados — não significa necessariamente que vocês não assistiram.</small></div>
       </div>
+      <section id="months-container" class="hidden" aria-label="Meses premiados"></section>
       <div id="tiers-container" class="tiers"></div>
       <div id="grid-container" class="rank-list hidden" aria-label="Classificação geral de filmes e séries"></div>
       <div id="artists-container" class="artists-list hidden" aria-label="Ranking de artistas"></div>
@@ -116,6 +118,7 @@
         <div class="field"><label for="manual-type">Tipo de título</label><select id="manual-type" class="select"><option value="movie">🎬 Filme</option><option value="series">📺 Série</option></select></div>
         <div class="two-col"><div class="field"><label for="manual-title">Título *</label><input id="manual-title" required placeholder="Nome do filme ou série"></div><div class="field"><label for="manual-year">Ano</label><input id="manual-year" placeholder="2026" maxlength="9"></div></div>
         <div class="two-col"><div class="field"><label for="manual-score">Nossa nota</label><select id="manual-score" class="select score-select"></select></div><div class="field"><label for="manual-imdb">ID IMDb (opcional)</label><input id="manual-imdb" placeholder="tt1234567"></div></div>
+        <div class="field"><label for="manual-date">Quando vimos</label><input id="manual-date" type="date"></div>
         <div class="field"><label for="manual-poster">Link da capa original (opcional)</label><input id="manual-poster" placeholder="https://..."></div>
         <div class="field"><label for="manual-trailer">Link do trailer no YouTube (opcional)</label><input id="manual-trailer" type="url" placeholder="https://www.youtube.com/watch?v=..."></div>
         <div class="field"><label for="manual-actors">Elenco principal (opcional)</label><input id="manual-actors" placeholder="Ex.: Actor A, Actriz B, Actor C"><small>Separe os nomes por vírgula para incluir no ranking de artistas.</small></div>

@@ -315,9 +315,6 @@ footer{border-top:1px solid #ffffff14;padding:20px 0 40px;display:flex;align-ite
 .saga-part-info small{font-size:11px;color:#e9c691}
 .saga-pending .saga-part-info small{color:#aaa8b7}
 .saga-part-action{flex:0 0 auto;white-space:nowrap}
-.saga-add-form{background:#1f202a;border:1px dashed #4e4a58;padding:16px;border-radius:12px;margin-top:16px}
-.saga-add-form>strong{display:block;margin-bottom:11px;font-size:13px}
-.saga-add-form label span{font-size:11px}
 .actor-manual-panel{margin:0 0 15px;border:1px solid #423b44;background:linear-gradient(110deg,#24212b,#1a1b24);padding:13px 16px;border-radius:12px}
 .actor-manual-form{display:flex;align-items:end;gap:9px;flex-wrap:wrap}
 .actor-manual-heading{min-width:200px;flex:1 1 205px;display:flex;flex-direction:column;gap:3px;align-self:center}
@@ -515,4 +512,60 @@ footer>span:first-child{color:#f5c518}
   .section-top:has(.saga-head-actions:not(.hidden)) .section-actions{width:100%;justify-content:flex-start}
   .saga-head-actions{width:100%;justify-content:flex-start}
   .saga-head-actions .btn{flex:1 1 135px;max-width:none;font-size:11px;padding:11px 9px;white-space:normal;text-align:center}
+}
+
+/* Edição de pastas */
+.saga-modal.editing{max-width:540px}
+.saga-modal h2,.saga-modal p,.saga-folder-info strong{overflow-wrap:anywhere}
+.saga-buttons{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}
+.saga-buttons .danger{margin-left:auto}
+.saga-buttons .btn{font-size:13px}
+.saga-remove{border:1px solid transparent;background:none;border-radius:5px;font-size:20px;line-height:1;color:#b7b7c1;width:32px;height:32px}
+.saga-remove:hover,.saga-remove:focus-visible{border-color:#76393c;background:#442a31;color:#ffaaa9}
+#saga-editor .saga-buttons{justify-content:flex-end;margin:22px 0 0}
+#saga-editor .danger{margin-left:0}
+#saga-editor p{margin:0 0 16px;color:#c8c8d1}
+#saga-editor .saga-destination{color:var(--accent);font-weight:700}
+#saga-editor fieldset{margin:0;padding:0;min-width:0;border:0}
+#saga-editor .field,#saga-editor select{min-width:0;max-width:100%}
+#saga-editor .tab{font-size:13px}
+#saga-editor .tab.active{background:var(--accentsoft);color:var(--accent);border-color:#ac9129}
+#saga-editor .field input:focus,#saga-editor select:focus{border-color:var(--accent)}
+
+/* Meses premiados */
+.month-heading{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin:22px 0 18px}
+.month-heading h3{font-size:19px;letter-spacing:-.03em;margin:0}
+.month-heading span,.month-heading small{font-size:13px;color:#b6b6c0;line-height:1.5;font-weight:400}
+.month-heading .btn{font-size:13px}
+.month-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}
+.month-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:20px;text-align:left;color:var(--ink);min-height:150px;transition:background .15s,border-color .15s}
+.month-card:hover,.month-card:focus-visible{border-color:#b8992c;background:#222222}
+.month-copy{display:grid;gap:12px}
+.month-copy strong{text-wrap:balance;font-size:19px;letter-spacing:-.025em;line-height:1.25}
+.month-copy>span{display:flex;align-items:center;gap:12px;font-size:13px;color:#c4c4cd}
+.month-copy b{color:var(--accent);font-size:18px}
+.month-calendar{display:grid;grid-template-columns:repeat(7,16px);gap:2px;font-size:10px;font-variant-numeric:tabular-nums;color:#a4a5ae}
+.month-calendar span{height:16px;display:grid;place-items:center;border-radius:4px}
+.month-calendar span:first-child{grid-column:var(--start)}
+.month-calendar .watched-day{background:var(--accent);color:#171717;font-weight:800}
+.month-card[data-month="undated"]{border-style:dashed;border-color:#56575d}
+.month-card[data-month="undated"]:hover{border-color:var(--accent)}
+.month-unknown{width:74px;height:64px;margin:0 23px;flex-shrink:0;border:2px solid #53545c;border-top-width:10px;border-radius:7px;display:grid;place-items:center;color:#9899a4;font-size:29px;font-weight:700}
+.month-film{min-width:0}
+.month-film .movie-card{cursor:default}
+.month-film>span{display:block;font-size:12px;color:#e6c656;margin-top:6px}
+@media(max-width:600px){
+  .saga-buttons .btn{padding:10px;font-size:12px;flex:1}
+  .saga-part{display:grid;grid-template-columns:20px 47px minmax(0,1fr)}
+  .saga-part-actions{grid-column:2/-1;flex-direction:row;align-items:center}
+  .saga-part-actions .saga-remove{margin-left:auto}
+  .saga-part-action{font-size:12px}
+  #saga-editor .tab{white-space:normal;font-size:12px;padding:9px}
+  .month-card{padding:14px;min-height:132px}
+  .month-copy strong{font-size:17px}
+  .month-grid{grid-template-columns:1fr}
+}
+.toast{pointer-events:none}
+@media(max-width:680px){
+  body:has(.modal-backdrop:not(.hidden)) .toast{top:8px;bottom:auto;padding:10px 14px}
 }

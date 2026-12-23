@@ -23,7 +23,7 @@ from .config import DB, POSTERS, ROOT
 from .database import COLUMNS, connection, get_setting, save_setting, setup
 from .library import add_movie, all_movies, change_top3, csv_export, edit_movie, get_movie, import_data, move_movie, sync_movie
 from .providers import external_json, get_remote
-from .sagas import reorder_saga, saga_add_part, saga_create, saga_list, saga_scan_tmdb
+from .sagas import reorder_saga, saga_add_part, saga_create, saga_delete, saga_list, saga_remove_part, saga_rename, saga_scan_tmdb
 from .utils import now
 
 
@@ -81,10 +81,16 @@ class Handler(BaseHTTPRequestHandler):
             p=self.parse_body();return saga_scan_tmdb(p.get('limit',6),p.get('offset',0))
         if method=='POST' and path=='/api/sagas':
             p=self.parse_body();return saga_create(p.get('name'))
+        if method=='PATCH' and path=='/api/sagas':
+            p=self.parse_body();return saga_rename(p['key'],p.get('name'))
+        if method=='DELETE' and path=='/api/sagas':
+            return saga_delete(self.parse_body()['key'])
+        if method=='DELETE' and path=='/api/sagas/part':
+            p=self.parse_body();return saga_remove_part(p['key'],p['part_key'])
         if method=='POST' and path=='/api/sagas/rating':
             raise ValueError('As notas de sagas agora são calculadas automaticamente a partir das notas dos filmes. Atualize a página (Ctrl+F5).')
         if method=='POST' and path=='/api/sagas/part':
-            p=self.parse_body();return saga_add_part(p['key'],p.get('title'),p.get('year'),p.get('imdb_id'))
+            p=self.parse_body();return saga_add_part(p['key'],p.get('title'),p.get('year'),p.get('imdb_id'),p.get('movie_id'),p.get('after'))
         if method=='GET' and path=='/api/actor-photo':
             return actor_photo(q.get('name',[''])[0])
         if method=='POST' and path=='/api/actor-photo':
@@ -167,10 +173,11 @@ class Handler(BaseHTTPRequestHandler):
                 manual=[{'imdb_id':r['imdb_id'],'artist_name':r['artist_name']}
                         for r in db.execute('SELECT m.imdb_id,c.artist_name FROM manual_movie_cast c '
                                             'JOIN movies m ON m.id=c.movie_id WHERE m.imdb_id IS NOT NULL')]
+                exclusions=[dict(r) for r in db.execute('SELECT * FROM saga_exclusions')]
                 saga_order=[dict(r) for r in db.execute('SELECT * FROM saga_part_order ORDER BY saga_key,sort_index')]
             backup={'format':'CineDuo','version':3,'exported_at':now(),
-                'movies':[{k:v for k,v in m.items() if k in COLUMNS or k in ('sort_order','top3_position')} for m in all_movies()],
-                'saga_folders':folders,'saga_parts':parts,'actor_photos':photos,
+                'movies':[{k:v for k,v in m.items() if k in COLUMNS or k in ('id','sort_order','top3_position')} for m in all_movies()],
+                'saga_exclusions':exclusions,'saga_folders':folders,'saga_parts':parts,'actor_photos':photos,
                 'verified_cast':verified,'manual_cast':manual,'saga_part_order':saga_order}
             self.respond(json.dumps(backup,ensure_ascii=False,indent=2),mime='application/json; charset=utf-8'); return None
         if method=='POST' and path=='/api/import':

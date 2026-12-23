@@ -134,6 +134,12 @@ def setup():
           title TEXT NOT NULL, year TEXT, imdb_id TEXT, tmdb_id INTEGER,
           poster TEXT, part_order INTEGER NOT NULL DEFAULT 0,
           FOREIGN KEY(saga_key) REFERENCES saga_folders(saga_key))''')
+        if 'movie_id' not in {r[1] for r in db.execute('PRAGMA table_info(saga_parts)')}:
+            db.execute('ALTER TABLE saga_parts ADD COLUMN movie_id INTEGER')
+        if 'customized' not in {r[1] for r in db.execute('PRAGMA table_info(saga_folders)')}:
+            db.execute('ALTER TABLE saga_folders ADD COLUMN customized INTEGER NOT NULL DEFAULT 0')
+        db.execute('''CREATE TABLE IF NOT EXISTS saga_exclusions (
+          saga_key TEXT NOT NULL, part_key TEXT NOT NULL, PRIMARY KEY(saga_key,part_key))''')
         db.execute('CREATE INDEX IF NOT EXISTS saga_part_idx ON saga_parts(saga_key,part_order)')
         db.execute('''CREATE TABLE IF NOT EXISTS movie_tmdb (
           movie_id INTEGER PRIMARY KEY, tmdb_id INTEGER NOT NULL)''')
