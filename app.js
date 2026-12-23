@@ -693,7 +693,7 @@ function render(){
   $('draws-view').classList.toggle('active',drawing);
   $('draws-container').classList.toggle('hidden',!drawing);
   $('library-search').closest('label').classList.toggle('hidden',drawing);
-  $('library-label').textContent=drawing?'Qual vai ser o filme?':'Classificação';
+  $('library-label').textContent=drawing?'Sorteios':'Classificação';
   if(!drawing)movieDraw.stop();
   $('months-view').classList.toggle('active',state.view==='months');
   $('months-container').classList.toggle('hidden',state.view!=='months');
@@ -711,7 +711,7 @@ function render(){
   $('library-search').placeholder=state.view==='actors'?'Buscar artista ou obra assistida...':state.view==='sagas'?'Buscar saga ou capítulo...':'Buscar filme ou série no nosso ranking...';
   if(drawing){
     $('current-count').textContent='';
-    movieDraw.update(state.movies);
+    movieDraw.update();
   }else if(state.view==='months'){
     $('library-search').placeholder=state.month?'Buscar filme neste grupo...':'Buscar mês, ano ou filme...';
     renderMonths();
@@ -1072,12 +1072,20 @@ async function importFile(e){
     if(file.name.toLowerCase().endsWith('.json')){
       let parsed;try{parsed=JSON.parse(content)}catch{throw Error('JSON inválido.')}
       if(parsed?.format==='CineDuo'&&[1,2,3].includes(parsed?.version)){
-        if(!confirm('Restaurar backup do CineDuo? Isso substituirá TODO o ranking atual pelo conteúdo do arquivo. Faça um backup do estado atual antes de continuar.'))return;
+        const target=Array.isArray(parsed.draws)
+          ? (parsed.movies?.length?'o ranking e os sorteios':'os sorteios')
+          : 'o ranking';
+        if(!confirm('Restaurar backup do CineDuo? Isso substituirá '+target+' pelo conteúdo do arquivo. Faça um backup antes de continuar.'))return;
         mode='replace';
       }
     }
     const outcome=await api('/api/import','POST',{filename:file.name,content,mode});
-    await reload();$('import-result').textContent=`✓ ${outcome.inserted} filmes adicionados; ${outcome.skipped} já existentes ou ignorados. ${outcome.problems?.join(' | ')||''}`;
+    await reload();
+    if(outcome.draws_only){
+      $('import-result').textContent='Sorteios restaurados. Seu ranking foi mantido.';
+      return toast('Sorteios restaurados!');
+    }
+    $('import-result').textContent=`✓ ${outcome.inserted} filmes adicionados; ${outcome.skipped} já existentes ou ignorados. ${outcome.problems?.join(' | ')||''}`;
     toast(`${outcome.inserted} filmes importados!`);
   }catch(err){toast(err.message,'error')}
   finally{e.target.value=''}
@@ -1148,7 +1156,7 @@ function listeners(){
   $('actors-view').addEventListener('click',()=>{state.view='actors';render()});
   movieDraw.init();
   $('draws-view').addEventListener('click',()=>{
-    if(state.view==='draws')return;
+    if(state.view==='draws')return movieDraw.home();
     state.view='draws';
     state.term=$('library-search').value='';
     render();

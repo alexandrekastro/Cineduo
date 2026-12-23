@@ -23,7 +23,7 @@ class CineDuoServer(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix="cineduo-smoke-")
         cls.folder = Path(cls.tmp.name)
-        for filename in ("app.py", "app.js", "draws.js", "draws.css", "index.html", "style.css", "favicon.svg"):
+        for filename in ("app.py", "app.js", "draws.js", "draw-games.js", "draws.css", "index.html", "style.css", "favicon.svg"):
             shutil.copy2(SOURCE / filename, cls.folder / filename)
         shutil.copytree(SOURCE / "config", cls.folder / "config", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         with socket.socket() as sock:
@@ -72,6 +72,11 @@ class CineDuoServer(unittest.TestCase):
                 return response.status, json.loads(raw) if response.headers.get_content_type() == "application/json" else raw
         except HTTPError as ex:
             return ex.code, json.loads(ex.read())
+
+    def api(self, path, data=None, method=None):
+        status, body = self.request(path, data, method)
+        self.assertEqual(status, 200, body)
+        return body
 
 
 class CineDuoSmokeTests(CineDuoServer):
@@ -132,18 +137,13 @@ class CineDuoSmokeTests(CineDuoServer):
         self.assertFalse(settings["has_tmdb_key"])
 
     def test_frontend_assets(self):
-        for path in ("/", "/app.js", "/draws.js", "/draws.css", "/style.css", "/favicon.svg"):
+        for path in ("/", "/app.js", "/draws.js", "/draw-games.js", "/draws.css", "/style.css", "/favicon.svg"):
             status, body = self.request(path)
             self.assertEqual(status, 200)
             self.assertGreater(len(body), 100)
 
 
 class SagaApiTests(CineDuoServer):
-    def api(self, path, data=None, method=None):
-        status, body = self.request(path, data, method)
-        self.assertEqual(status, 200, body)
-        return body
-
     def folders(self):
         return {s['key']: s for s in self.api('/api/sagas')['sagas']}
 
@@ -194,6 +194,65 @@ class SagaApiTests(CineDuoServer):
         self.assertEqual(self.folders()[key]['total'], 1)
         self.api('/api/sagas', {'key':key}, 'DELETE')
         self.assertNotIn(key, self.folders())
+
+
+class DrawApiTests(CineDuoServer):
+    def test_saved_draws_and_ranking(self):
+        for data in ([], {'name':' '}, {'name':'x'*101}):
+            self.assertEqual(self.request('/api/draws', data)[0], 400)
+        first = self.api('/api/draws', {'name':'Sábado'})
+        second = self.api('/api/draws', {'name':'Domingo'})
+        path = f"/api/draws/{first['id']}"
+        other = f"/api/draws/{second['id']}"
+        film = {'title':'Interestelar', 'imdb_id':'tt0816692', 'year':'2014'}
+        self.api(path, film)
+        self.api(other, film)
+        for invalid in (film, {'title':'INTERESTELAR'}, {'title':'Série','type':'series'}, {'title':''}):
+            self.assertEqual(self.request(path, invalid)[0], 400)
+        self.assertEqual(self.api('/api/movies'), [])
+        sunday, saturday = self.api('/api/draws')
+        self.assertEqual(saturday['name'], 'Sábado')
+        self.assertFalse(saturday['movies'][0]['watched'])
+        movie_id = saturday['movies'][0]['id']
+        self.api(f'{other}/movies/{movie_id}', method='DELETE')
+        self.assertEqual(self.api('/api/draws')[0], sunday)
+        self.api(f'{path}/movies/{movie_id}', method='DELETE')
+        self.assertEqual(self.api('/api/draws')[1]['movies'], [])
+        self.api('/api/movies', dict(film, title='Interstellar'))
+        self.assertEqual(self.request(path, film)[0], 400)
+        self.assertTrue(self.api('/api/draws')[0]['movies'][0]['watched'])
+        self.api(other, method='DELETE')
+        self.assertEqual(len(self.api('/api/movies')), 1)
+        self.assertEqual(len(self.api('/api/draws')), 1)
+
+
+class DrawBackupTests(CineDuoServer):
+    def restore(self, doc, expected=200):
+        status, body = self.request('/api/import', {
+            'filename':'backup.json', 'mode':'replace', 'content':json.dumps(doc)})
+        self.assertEqual(status, expected, body)
+
+    def test_draw_only_full_and_legacy_restore(self):
+        draw = self.api('/api/draws', {'name':'Filmes'})
+        path = f"/api/draws/{draw['id']}"
+        self.api(path, {'title':'Duna', 'year':2021})
+        backup = self.api('/api/export.json')
+        self.assertNotIn('watched', backup['draws'][0]['movies'][0])
+        self.api(path, method='DELETE')
+        self.api('/api/movies', {'title':'Já visto'})
+        self.restore(backup)
+        self.assertEqual(self.api('/api/movies')[0]['title'], 'Já visto')
+        self.assertEqual(self.api('/api/draws')[0]['movies'][0]['title'], 'Duna')
+        full = self.api('/api/export.json')
+        self.api('/api/draws', {'name':'Outro'})
+        self.restore(full)
+        before = self.api('/api/draws')
+        self.assertEqual(len(before), 1)
+        self.restore(dict(full, draws=[{'name':'', 'movies':[]}]), 400)
+        self.assertEqual(self.api('/api/draws'), before)
+        del full['draws']
+        self.restore(full)
+        self.assertEqual(self.api('/api/draws'), before)
 
 
 if __name__ == "__main__":

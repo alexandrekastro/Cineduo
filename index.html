@@ -84,38 +84,68 @@
         <div><strong>Pastas de filmes relacionados</strong><small>Filmes com capa colorida já estão no ranking. Cartazes escurecidos ainda não foram cadastrados — não significa necessariamente que vocês não assistiram.</small></div>
       </div>
       <section id="draws-container" class="hidden" aria-label="Sorteios de filmes">
-        <div class="draw-panel">
-          <div class="draw-modes" role="group" aria-label="Tipo de sorteio">
-            <button type="button" data-mode="wheel" aria-pressed="true">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8m0 4v8M2 12h8m4 0h8M5 5l5.5 5.5m3 3L19 19M5 19l5.5-5.5m3-3L19 5"/></svg>Roleta
-            </button>
-            <button type="button" data-mode="number" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3L6 21M18 3l-4 18M4 9h17M3 15h17"/></svg>Número
-            </button>
-            <button type="button" data-mode="cards" aria-pressed="false">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="12" height="17" rx="2" transform="rotate(10 15 12)"/><path d="M5 19 2 5l6-1m7 5-3 3 2 4 3-3z"/></svg>Cartas
-            </button>
+        <div id="draw-library"></div>
+        <div id="draw-detail" class="hidden">
+          <div class="draw-header">
+            <button type="button" id="draw-back" class="btn ghost">← Sorteios</button>
+            <h3 id="draw-name"></h3>
+            <button type="button" id="draw-delete" class="btn danger">Excluir sorteio</button>
           </div>
-          <div id="draw-stage"></div>
-          <div class="draw-controls">
-            <div id="draw-message" role="status" aria-live="polite" aria-atomic="true"></div>
-            <button id="draw-play" type="button" class="btn primary">Girar roleta</button>
+          <div class="draw-layout">
+            <div class="draw-panel">
+              <div class="draw-modes" role="group" aria-label="Tipo de sorteio">
+                <button type="button" data-mode="wheel" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8m0 4v8M2 12h8m4 0h8M5 5l5.5 5.5m3 3L19 19M5 19l5.5-5.5m3-3L19 5"/></svg>Roleta
+                </button>
+                <button type="button" data-mode="claw" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v6M8 8h8l4 6-4 6m-8 0-4-6 4-6"/><circle cx="12" cy="17" r="4"/></svg>Garra
+                </button>
+                <button type="button" data-mode="cards" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="12" height="17" rx="2" transform="rotate(10 15 12)"/><path d="M5 19 2 5l6-1m7 5-3 3 2 4 3-3z"/></svg>Cartas
+                </button>
+              </div>
+              <div id="draw-stage"></div>
+              <div class="draw-controls">
+                <div id="draw-message" role="status" aria-live="polite" aria-atomic="true"></div>
+                <div class="draw-buttons">
+                  <button id="claw-left" type="button" class="btn ghost hidden" aria-label="Mover garra à esquerda">←</button>
+                  <button id="draw-play" type="button" class="btn primary">Girar roleta</button>
+                  <button id="claw-right" type="button" class="btn ghost hidden" aria-label="Mover garra à direita">→</button>
+                </div>
+              </div>
+            </div>
+            <div class="draw-pool" id="draw-pool">
+              <div class="draw-pool-title"><h3>Filmes para ver</h3><span id="draw-count"></span></div>
+              <form id="draw-search">
+                <label for="draw-query">Código IMDb, link ou título</label>
+                <div class="draw-row"><input id="draw-query" required maxlength="500" placeholder="Ex. tt0133093" autocomplete="off">
+                  <button class="btn primary" type="submit">Buscar</button></div>
+              </form>
+              <div id="draw-results" aria-live="polite"></div>
+              <details id="draw-offline"><summary>Adicionar manualmente</summary>
+                <form id="draw-manual" class="draw-row">
+                  <input id="draw-title" maxlength="250" aria-label="Título do filme" required placeholder="Título do filme">
+                  <input id="draw-year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" aria-label="Ano opcional" placeholder="Ano">
+                  <button class="btn ghost" type="submit">Incluir</button>
+                </form>
+              </details>
+              <div id="draw-list"></div>
+            </div>
           </div>
         </div>
-        <fieldset class="draw-pool" id="draw-pool" aria-label="Filmes do sorteio">
-          <div class="draw-pool-title"><h3>Filmes do sorteio</h3><span id="draw-count"></span></div>
-          <p>Marque os filmes do catálogo ou inclua sugestões só para esta sessão.</p>
-          <form id="draw-suggestion">
-            <input id="draw-title" maxlength="250" autocomplete="off" placeholder="Título de outra sugestão" aria-label="Título da sugestão" required>
-            <button class="btn ghost" type="submit">＋ Incluir</button>
+        <dialog id="draw-dialog" aria-labelledby="draw-dialog-title">
+          <form id="draw-dialog-form">
+            <div class="eyebrow minor">CINEDUO / SORTEIOS</div>
+            <h3 id="draw-dialog-title"></h3>
+            <div class="field" id="draw-name-field">
+              <label for="draw-new-name">Nome do sorteio</label>
+              <input id="draw-new-name" maxlength="100" placeholder="Ex. Suspense de sexta" autocomplete="off">
+            </div>
+            <p id="draw-warning"></p>
+            <div class="draw-row"><button type="button" class="btn ghost" id="draw-cancel">Cancelar</button>
+              <button type="submit" id="draw-confirm" class="btn primary"></button></div>
           </form>
-          <div class="draw-filters">
-            <input id="draw-filter" type="search" placeholder="Buscar na lista" aria-label="Buscar nos filmes do sorteio">
-            <button type="button" id="draw-all">Marcar todos</button>
-            <button type="button" id="draw-none">Limpar seleção</button>
-          </div>
-          <div id="draw-list"></div>
-        </fieldset>
+        </dialog>
       </section>
       <section id="months-container" class="hidden" aria-label="Meses premiados"></section>
       <div id="tiers-container" class="tiers"></div>
@@ -230,6 +260,7 @@
   </section>
 </div>
 <div id="toast" role="status" aria-live="polite" class="toast hidden"></div>
+<script src="/draw-games.js?v=1.16.0" defer></script>
 <script src="/draws.js?v=1.16.0" defer></script>
 <script src="/app.js?v=1.16.0" defer></script>
 </body>

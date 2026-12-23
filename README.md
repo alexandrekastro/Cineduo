@@ -13,7 +13,7 @@ It started as a movie list I kept with my girlfriend in a notepad. I built CineD
 - **Actor rankings** show how often each performer appears in your catalog. Search by actor or title and optionally include TV series.
 - **Franchise folders** track missing movies and calculate average ratings from cataloged movies with scores. You can edit both custom and automatically detected folders.
 - **Monthly viewing history** groups movies by watch date and highlights the days you watched them.
-- **Movie draws** let you spin a wheel, draw a numbered ticket, or flip a mystery card to pick a movie for the night.
+- **Movie draws** save lists of movies you want to watch. Pick one with a spinning wheel, a claw machine, or a card game.
 
 ## Installation
 
@@ -45,16 +45,19 @@ If multiple addresses appear or none is detected, run `ipconfig` on Windows and 
 
 ### Picking a movie · Sorteios
 
-Start with all catalog movies or use **Limpar seleção** to build a shortlist. Search the list and check the titles you want. Use **Incluir** to add a suggestion without registering it in the catalog. Temporary suggestions and selections are local to the current tab and reset on reload.
+Open **Sorteios** and choose **＋ Criar sorteio**. Name the list, then search by IMDb ID (for example, `tt0816692`), IMDb link, or title. Select **Incluir** to save a result. Search uses the OMDb key in **Ajustes**. You can also use **Adicionar manualmente** without a key.
 
-- **Roleta** spins a wheel. When more than 12 movies participate, each slice shows a range of ticket numbers. Each movie has the same chance of winning.
-- **Número** draws a ticket that matches a movie in the numbered list.
-- **Cartas** deals up to three hidden cards. Pick one to reveal a movie or reshuffle for another round.
+Each list has its own card. Open it to play again, use **×** to remove a movie, or choose **Excluir sorteio** to delete the list. Changes are saved automatically. CineDuo treats every movie in the ranking as watched, even without a watch date. When you rank a movie from a saved list, it stays visible there but skips future rounds.
 
-TV series are excluded. Drawing a movie leaves its ratings and watch date unchanged.
+- **Roleta** puts one title on each equal slice. Spin the wheel and watch it slow to a stop under the pointer.
+- **Garra** drops one numbered capsule per movie into the machine. Tap a capsule or use the arrows to aim. Press **Pegar bola** to lift it and reveal the movie inside.
+- **Cartas** deals one hidden card per movie. Turn over cards to eliminate them from this round. The final card flips automatically and wins.
 
-![CineDuo movie picker with an eight-movie wheel and a selectable list](docs/screenshots/movie-draw.png)
+![A saved draw with ten numbered capsules and controls to aim the claw](docs/screenshots/movie-draw.png)
 
+| Roleta | Cartas |
+| :---: | :---: |
+| ![Wheel with ten movie titles](docs/screenshots/movie-wheel.png) | ![Three movies eliminated and seven cards left](docs/screenshots/movie-cards.png) |
 
 ### Viewing history · Meses premiados
 
@@ -86,7 +89,7 @@ Use **Editar pasta** to rename a folder. Removing a movie from a folder or delet
 2. For a Git installation on `main`, run `git pull --ff-only` in the project folder. For a ZIP installation, extract the updated app into a new folder and copy your existing `app_data/` beside the new `app.py` before starting it.
 3. Start CineDuo again and verify your catalog and folders. CineDuo updates the SQLite schema on startup.
 
-The JSON backup includes movies, watch dates, and folder customizations. Restoring it replaces the current catalog. The full `app_data/` copy also preserves local settings, API keys, and cached posters. Keep it private.
+The JSON backup includes movies, watch dates, folder customizations, and saved draws. Restoring a full backup replaces the catalog and draws. An older backup without a draws field preserves your lists. A backup containing only draws preserves your catalog. The full `app_data/` copy also preserves local settings, API keys, and cached posters. Keep it private.
 
 ## Running the tests
 
@@ -96,6 +99,7 @@ Run these commands from the repository root with Python 3.11+ and Node.js 22+. N
 python -m unittest discover -s tests -v
 node --check app.js
 node --check draws.js
+node --check draw-games.js
 node --test tests/months.test.js tests/draws.test.js
 ```
 

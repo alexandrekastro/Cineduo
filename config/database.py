@@ -125,6 +125,11 @@ def setup():
                        "ON CONFLICT(artist_key) DO UPDATE SET url=excluded.url,checked_at=excluded.checked_at,source='curated' "
                        "WHERE actor_photos.source != 'manual' AND (actor_photos.url IS NULL OR actor_photos.url='')",
                        (artist_key,url,str(time.time()),'curated'))
+        db.execute('''CREATE TABLE IF NOT EXISTS draws (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)''')
+        db.execute('''CREATE TABLE IF NOT EXISTS draw_movies (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, draw_id INTEGER NOT NULL REFERENCES draws(id),
+          title TEXT NOT NULL, year TEXT, imdb_id TEXT, poster TEXT, UNIQUE(draw_id, imdb_id))''')
         db.execute('''CREATE TABLE IF NOT EXISTS saga_folders (
           saga_key TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL,
           tmdb_collection_id INTEGER, rating INTEGER CHECK(rating BETWEEN 0 AND 10),

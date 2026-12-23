@@ -10,6 +10,7 @@ import sqlite3
 import time
 
 from .config import OMDB_FIELDS, POSTERS
+from .draws import restore_draws
 from .database import COLUMNS, connection
 from .providers import cache_poster, get_remote, metadata_from_omdb
 from .utils import cast_names, clean_value, imdb_id_from_input, movie_expected_id, norm_col, normalize_content_type, normalize_trailer_url, now, parse_rating, safe_title
@@ -260,9 +261,15 @@ def import_data(filename, content, mode='merge'):
               'runtime':pick('runtime mins','runtime'),
               'poster':pick('poster','poster url','capa')})
     if mode=='replace':
+        if is_backup and doc.get('movies') == [] and doc.get('draws'):
+            with connection() as db:
+                restore_draws(db, doc['draws'])
+            return {'inserted':0, 'skipped':0, 'problems':[], 'draws_only':True}
         if not is_backup or not incoming or len(incoming)>2000 or not all(isinstance(x,dict) and (x.get('title') or x.get('Title')) for x in incoming):
             raise ValueError('Backup inválido. Nenhum filme existente foi alterado.')
         with connection() as db:
+            if 'draws' in doc:
+                restore_draws(db, doc['draws'])
             db.execute('DELETE FROM verified_movie_cast')
             db.execute('DELETE FROM manual_movie_cast')
             db.execute('DELETE FROM saga_exclusions')

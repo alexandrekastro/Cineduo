@@ -23,6 +23,7 @@ import webbrowser
 from .artists import actor_manual_add, actor_photo, actor_rankings, enrich_movie_cast, set_actor_photo
 from .config import DB, POSTERS, ROOT
 from .database import COLUMNS, connection, get_setting, save_setting, setup
+from .draws import draw_api, list_draws
 from .library import add_movie, all_movies, change_top3, csv_export, edit_movie, get_movie, import_data, move_movie, sync_movie
 from .providers import external_json, get_remote
 from .sagas import reorder_saga, saga_add_part, saga_create, saga_delete, saga_list, saga_remove_part, saga_rename, saga_scan_tmdb
@@ -50,7 +51,7 @@ class Handler(BaseHTTPRequestHandler):
     def serve_static(self,path):
         path=urlparse(path).path
         static={'/':'index.html','/index.html':'index.html','/style.css':'style.css',
-                '/draws.js':'draws.js','/draws.css':'draws.css',
+                '/draw-games.js':'draw-games.js','/draws.js':'draws.js','/draws.css':'draws.css',
                 '/app.js':'app.js','/favicon.svg':'favicon.svg'}
         if path in static:
             filename=ROOT/static[path]
@@ -72,6 +73,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed=urlparse(self.path)
         path=parsed.path
         q=parse_qs(parsed.query)
+        draw = re.fullmatch(r'/api/draws(?:/(\d+)(?:/movies/(\d+))?)?', path)
+        if draw:
+            return draw_api(method, *draw.groups(), self.parse_body() if method=='POST' else {})
         if method=='GET' and path=='/api/movies': return all_movies()
         if method=='GET' and path=='/api/actors':
             return {'artists':actor_rankings(q.get('include_series',['0'])[0]=='1')}
@@ -168,6 +172,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(csv_export(),mime='text/csv; charset=utf-8'); return None
         if method=='GET' and path=='/api/export.json':
             with connection() as db:
+                draws=list_draws(db, backup=True)
                 folders=[dict(r) for r in db.execute('SELECT * FROM saga_folders')]
                 parts=[dict(r) for r in db.execute('SELECT * FROM saga_parts ORDER BY saga_key,part_order')]
                 photos=[dict(r) for r in db.execute('SELECT * FROM actor_photos WHERE url IS NOT NULL AND url != ? ',('',))]
@@ -178,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
                                             'JOIN movies m ON m.id=c.movie_id WHERE m.imdb_id IS NOT NULL')]
                 exclusions=[dict(r) for r in db.execute('SELECT * FROM saga_exclusions')]
                 saga_order=[dict(r) for r in db.execute('SELECT * FROM saga_part_order ORDER BY saga_key,sort_index')]
-            backup={'format':'CineDuo','version':3,'exported_at':now(),
+            backup={'format':'CineDuo','draws':draws,'version':3,'exported_at':now(),
                 'movies':[{k:v for k,v in m.items() if k in COLUMNS or k in ('id','sort_order','top3_position')} for m in all_movies()],
                 'saga_exclusions':exclusions,'saga_folders':folders,'saga_parts':parts,'actor_photos':photos,
                 'verified_cast':verified,'manual_cast':manual,'saga_part_order':saga_order}
