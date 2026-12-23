@@ -4,7 +4,7 @@ CineDuo is a local Python app for tracking movies and TV series, building person
 
 It started as a movie list I kept with my girlfriend in a notepad. I built CineDuo so we could rank our favorites, remember when we watched them, and see which movies we still have left in a series.
 
-[Installation](#installation) · [Updating CineDuo](#updating-cineduo) · [Changelog](CHANGELOG.md) · [Security and privacy](SECURITY.md)
+[Installation](#installation) · [Phone access](#phone-access) · [Updating CineDuo](#updating-cineduo) · [Changelog](CHANGELOG.md) · [Security and privacy](SECURITY.md)
 
 ## Features
 
@@ -13,6 +13,7 @@ It started as a movie list I kept with my girlfriend in a notepad. I built CineD
 - **Actor rankings** show how often each performer appears in your catalog. Search by actor or title and optionally include TV series.
 - **Franchise folders** track missing movies and calculate average ratings from cataloged movies with scores. You can edit both custom and automatically detected folders.
 - **Monthly viewing history** groups movies by watch date and highlights the days you watched them.
+- **Movie draws** let you spin a wheel, draw a numbered ticket, or flip a mystery card to pick a movie for the night.
 
 ## Installation
 
@@ -29,7 +30,31 @@ On Windows, double-click `INICIAR_WINDOWS.bat`. On macOS or Linux, run `python3 
 
 New installations start with an empty catalog. Choose **Adicionar título → Inserir manualmente** to add your first movie. For automatic lookups, enter your own [OMDb](https://www.omdbapi.com/) and [TMDb](https://www.themoviedb.org/) keys under **Ajustes**. OMDb provides movie information, IMDb ratings, and Metascores. TMDb adds collection discovery and cast information.
 
+## Phone access
+
+The default launcher keeps CineDuo on your computer. To share the same catalog with a phone, use a trusted private Wi-Fi network. Anyone who can reach the server can view or change your catalog without a password.
+
+1. Stop any running CineDuo server with `Ctrl+C`. Connect the computer and phone to the same network.
+2. On the computer, run `INICIAR_CELULAR.bat` on Windows or `python3 app.py --network` on macOS or Linux. Keep the terminal open.
+3. On the phone, enter the address printed under **No celular** in the browser. For example, if the computer’s IPv4 address is `192.168.1.20`, use `http://192.168.1.20:8765`. On a phone, `127.0.0.1` refers to the phone itself.
+4. Press `Ctrl+C` on the computer to stop sharing. Use the regular launcher next time for computer-only access.
+
+If multiple addresses appear or none is detected, run `ipconfig` on Windows and use the IPv4 address of the active Wi-Fi or Ethernet adapter. If prompted by Windows Firewall, allow Python only on private networks. Guest Wi-Fi may isolate devices. Never forward port 8765 on the router.
+
 ## Exploring the catalog
+
+### Picking a movie · Sorteios
+
+Start with all catalog movies or use **Limpar seleção** to build a shortlist. Search the list and check the titles you want. Use **Incluir** to add a suggestion without registering it in the catalog. Temporary suggestions and selections are local to the current tab and reset on reload.
+
+- **Roleta** spins a wheel. When more than 12 movies participate, each slice shows a range of ticket numbers. Each movie has the same chance of winning.
+- **Número** draws a ticket that matches a movie in the numbered list.
+- **Cartas** deals up to three hidden cards. Pick one to reveal a movie or reshuffle for another round.
+
+TV series are excluded. Drawing a movie leaves its ratings and watch date unchanged.
+
+![CineDuo movie picker with an eight-movie wheel and a selectable list](docs/screenshots/movie-draw.png)
+
 
 ### Viewing history · Meses premiados
 
@@ -70,7 +95,8 @@ Run these commands from the repository root with Python 3.11+ and Node.js 22+. N
 ```bash
 python -m unittest discover -s tests -v
 node --check app.js
-node --test tests/months.test.js
+node --check draws.js
+node --test tests/months.test.js tests/draws.test.js
 ```
 
 ## Privacy and usage

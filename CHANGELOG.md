@@ -1,7 +1,9 @@
 # Changelog
 
-## v1.16.0 (unreleased) — Editable folders and monthly viewing history
+## v1.16.0 (unreleased) — Movie draws, editable folders, and viewing history
 
+- Added **Sorteios** with a spinning wheel, numbered tickets, and mystery cards. Users can choose catalog movies and add temporary suggestions.
+- Added the optional `INICIAR_CELULAR.bat` launcher and private IPv4 links for the existing `--network` mode. The standard launcher still binds to localhost.
 - Replaced the browser prompt with an in-app folder editor. Create, rename, and delete folders, add catalog movies or pending titles, and choose their position in the sequence.
 - Extended editing to automatically detected collections. Removing a chapter or deleting a folder preserves the movies, ratings, and watch dates in the catalog.
 - Added the 39-film MCU sequence through *Avengers: Doomsday*, immediately after *Spider-Man: Brand New Day*. An existing manual folder with the same name takes priority.

@@ -1,0 +1,112 @@
+/* Movie night */
+#draws-container{
+  display:grid; grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:16px;
+  --gold:#ffcf4c; --surface:#191a20;
+}
+.draw-panel,.draw-pool{
+  border:1px solid var(--border);border-radius:12px;background:var(--surface);
+  min-width:0;margin:0;padding:22px;
+}
+.draw-panel{
+  display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 42%,#3d3449 0%,#242535 34%,transparent 70%),
+    radial-gradient(circle at center,#ffffff0a 1px,transparent 1px) 0 0/18px 18px,#17181f;
+}
+.draw-modes{display:flex;border:1px solid #42434e;padding:4px;background:#111217;border-radius:9px;max-width:100%;gap:3px}
+.draw-modes button{
+  background:none;border:none;color:#c0c1cd;border-radius:6px;display:flex;align-items:center;
+  gap:8px;font-weight:700;font-size:14px;padding:11px 20px;justify-content:center;
+}
+.draw-modes svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.draw-modes button[aria-pressed=true]{background:var(--gold);color:#1d1910}
+.draw-modes button[aria-pressed=false]:hover{background:#ffffff0c;color:white}
+#draw-stage{width:100%;flex:1;min-height:370px;display:grid;place-items:center;padding:28px 0 10px}
+.draw-wheel{border:none;padding:0;background:none;border-radius:50%;width:min(93%,364px);position:relative;filter:drop-shadow(0 12px 18px #0007)}
+.draw-wheel:disabled{opacity:1}
+.draw-wheel svg{display:block;width:100%}
+.draw-wheel .draw-pointer{position:absolute;left:44%;top:-4%;width:12%;filter:drop-shadow(0 2px 3px #000a)}
+#draw-rotor{transform-origin:0 0}
+.draw-controls{display:grid;justify-items:center;gap:10px;width:100%}
+#draw-message{display:grid;place-items:center;min-height:40px;color:#c2c2ce;font-size:13px;line-height:1.5;max-width:100%;min-width:0}
+#draw-play{width:min(100%,250px);padding:14px;font-size:16px;border-radius:7px}
+.draw-winner{display:flex;align-items:center;gap:15px;text-align:left;max-width:100%;min-width:0;flex-wrap:wrap;justify-content:center}
+.draw-winner>div{min-width:0;flex:auto}
+.draw-winner strong{display:block;color:white;font-size:19px;overflow-wrap:anywhere}
+.draw-winner small{color:var(--gold);font-weight:800;letter-spacing:.14em}
+.draw-winner img{width:42px;height:60px;object-fit:cover;border-radius:4px}
+.draw-winner .btn{font-size:12px;padding:10px}
+.draw-empty{font-size:19px;font-weight:750}
+.draw-empty span{display:block;font-size:55px;color:var(--gold);margin-bottom:14px}
+.draw-ticket{
+  display:grid;place-items:center;width:min(390px,95%);color:#261d13;transform:rotate(-4deg);
+  background:linear-gradient(120deg,#ffca45,#ffe8aa 43%,#ffcb45);border-radius:14px;
+  box-shadow:0 12px 30px #0808117a,inset 0 0 0 6px #ffce59,inset 0 0 0 8px #805824;
+  padding:25px 0;position:relative;
+}
+.draw-ticket:before,.draw-ticket:after{content:'';position:absolute;width:30px;height:30px;border-radius:50%;top:calc(50% - 15px);background:#262637}
+.draw-ticket:before{left:-15px}.draw-ticket:after{right:-15px}
+.draw-ticket span{font-size:13px;letter-spacing:.16em;font-weight:750}
+.draw-ticket b{font-size:clamp(54px,7vw,94px);line-height:1.35;letter-spacing:.03em;font-variant-numeric:tabular-nums;
+  border-block:2px dashed #855e2b9c;width:85%;margin:14px 0}
+.draw-hand{display:flex;gap:3%;justify-content:center;width:min(100%,525px);perspective:900px}
+.draw-hand button{
+  position:relative;width:30%;aspect-ratio:.68;transform-style:preserve-3d;border:none;
+  background:none;padding:0;color:var(--gold);transition:transform .5s;
+}
+.draw-hand button:first-child:not(.flipped){transform:translateY(9%) rotate(-8deg)}
+.draw-hand button:nth-child(3):not(.flipped){transform:translateY(9%) rotate(8deg)}
+.draw-hand button:not(:disabled):hover{transform:translateY(-6%)}
+.draw-hand button.flipped{opacity:1;transform:rotateY(180deg)}
+.card-back,.card-face{
+  display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;
+  position:absolute;inset:0;border:2px solid #e9bc54;border-radius:9px;
+  backface-visibility:hidden;box-shadow:inset 0 0 0 4px #1b1e38,inset 0 0 0 5px #c39a50,0 10px 20px #04050e77;
+}
+.card-back{background:repeating-linear-gradient(45deg,#ffffff0b 0 1px,transparent 1px 9px),
+  repeating-linear-gradient(-45deg,#ffffff0b 0 1px,transparent 1px 9px),#242847}
+.card-back b{width:50%;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:2px solid #e5b959;background:#181c33;font-size:clamp(15px,2vw,28px)}
+.card-back b svg{width:52%}
+.card-face{transform:rotateY(180deg);background:var(--gold);color:#151724;font-weight:850;font-size:clamp(15px,2vw,26px)}
+.draw-pool{display:flex;flex-direction:column;gap:14px}
+.draw-pool-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.draw-pool h3{font-size:19px;letter-spacing:-.035em;margin:0}
+#draw-count{white-space:nowrap;color:var(--gold);background:#ffcf4c12;padding:5px 10px;border-radius:6px;font-size:13px;font-weight:700}
+.draw-pool p{margin:0;color:#bcbcc8;font-size:13px;line-height:1.5}
+#draw-suggestion,.draw-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#draw-suggestion .btn{font-size:13px;padding:12px}
+.draw-pool input:not([type=checkbox]){
+  min-width:0;flex:1 1 110px;background:#101116;border:1px solid #44454d;
+  border-radius:6px;color:white;padding:11px;font-size:13px;
+}
+.draw-filters{border-top:1px solid var(--border);padding-top:14px}
+.draw-filters button,#draw-list button{padding:4px 0;background:none;border:none;color:#dec578;font-size:12px}
+.draw-filters button:hover,#draw-list button:hover{color:white}
+#draw-list{overflow:auto;flex:1 1 0;height:0;min-height:220px;scrollbar-width:thin;scrollbar-color:#565761 transparent}
+#draw-list>div{display:flex;align-items:center;border-bottom:1px solid #ffffff0e}
+#draw-list>div:hover,#draw-list .is-winner{background:#ffcf4c0d}
+#draw-list label{display:flex;align-items:center;flex:1;gap:12px;min-width:0;padding:11px 5px;cursor:pointer;font-size:14px;overflow-wrap:anywhere}
+#draw-list input{width:17px;height:17px;margin:0;accent-color:var(--accent);flex:none}
+#draw-list b{min-width:22px;color:var(--gold);font-size:12px;font-variant-numeric:tabular-nums}
+#draw-list small,#draw-list label:has(input:not(:checked)) :is(b,span){color:#9697a3}
+#draw-list button{font-size:19px;padding:5px 12px}
+@media(max-width:900px){
+  #draws-container{grid-template-columns:minmax(0,1fr)}
+  .draw-pool,.draw-panel{padding:16px}
+  #draw-list{flex:auto;height:300px}
+  #draw-stage{min-height:280px}
+  .draw-wheel{border:none;padding:0;background:none;border-radius:50%;width:min(92%,306px)}
+  .draw-modes{width:min(100%,420px)}
+  .draw-modes button{flex:1;gap:5px;font-size:13px;padding:10px 4px}
+  .draw-modes svg{width:15px}
+  .draw-winner{text-align:center;gap:8px}
+  .draw-winner strong{font-size:16px}
+  .draw-winner img{display:none}
+  .draw-pool input:not([type=checkbox]){font-size:16px}
+  #draw-filter{flex-basis:100%}
+  #draw-suggestion input{font-size:14px}
+}
+@media(max-width:360px){
+  .draw-modes svg{display:none}
+  .draw-pool,.draw-panel{padding:11px}
+}
+@media(prefers-reduced-motion:reduce){.draw-hand button{transition:none}}

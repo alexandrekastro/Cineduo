@@ -689,6 +689,12 @@ function render(){
   $('grid-view').classList.toggle('active',state.view==='grid');
   $('actors-view').classList.toggle('active',state.view==='actors');
   $('sagas-view').classList.toggle('active',state.view==='sagas');
+  const drawing=state.view==='draws';
+  $('draws-view').classList.toggle('active',drawing);
+  $('draws-container').classList.toggle('hidden',!drawing);
+  $('library-search').closest('label').classList.toggle('hidden',drawing);
+  $('library-label').textContent=drawing?'Qual vai ser o filme?':'Classificação';
+  if(!drawing)movieDraw.stop();
   $('months-view').classList.toggle('active',state.view==='months');
   $('months-container').classList.toggle('hidden',state.view!=='months');
   $('sort-select').classList.toggle('hidden',state.view!=='tiers');
@@ -703,7 +709,10 @@ function render(){
   $('artists-container').classList.toggle('hidden',state.view!=='actors');
   $('sagas-container').classList.toggle('hidden',state.view!=='sagas');
   $('library-search').placeholder=state.view==='actors'?'Buscar artista ou obra assistida...':state.view==='sagas'?'Buscar saga ou capítulo...':'Buscar filme ou série no nosso ranking...';
-  if(state.view==='months'){
+  if(drawing){
+    $('current-count').textContent='';
+    movieDraw.update(state.movies);
+  }else if(state.view==='months'){
     $('library-search').placeholder=state.month?'Buscar filme neste grupo...':'Buscar mês, ano ou filme...';
     renderMonths();
   }else if(state.view==='sagas'){
@@ -1137,6 +1146,14 @@ function listeners(){
   $('tiers-view').addEventListener('click',()=>{state.view='tiers';render()});
   $('grid-view').addEventListener('click',()=>{state.view='grid';render()});
   $('actors-view').addEventListener('click',()=>{state.view='actors';render()});
+  movieDraw.init();
+  $('draws-view').addEventListener('click',()=>{
+    if(state.view==='draws')return;
+    state.view='draws';
+    state.term=$('library-search').value='';
+    render();
+    document.querySelector('.library').scrollIntoView({block:'start',behavior:'instant'});
+  });
   $('months-view').addEventListener('click',()=>showMonths());
   $('months-container').addEventListener('click',e=>{
     const button=e.target.closest('[data-month]');

@@ -10,10 +10,12 @@ from urllib.parse import parse_qs
 from urllib.parse import urlencode
 from urllib.parse import urlparse
 import argparse
+import ipaddress
 import json
 import mimetypes
 import os
 import re
+import socket
 import sqlite3
 import threading
 import webbrowser
@@ -48,6 +50,7 @@ class Handler(BaseHTTPRequestHandler):
     def serve_static(self,path):
         path=urlparse(path).path
         static={'/':'index.html','/index.html':'index.html','/style.css':'style.css',
+                '/draws.js':'draws.js','/draws.css':'draws.css',
                 '/app.js':'app.js','/favicon.svg':'favicon.svg'}
         if path in static:
             filename=ROOT/static[path]
@@ -223,6 +226,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self): self.handle_route('DELETE')
 
 
+def phone_links(port):
+    """List private IPv4 addresses without contacting an external service."""
+    try:
+        addresses = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except OSError:
+        return []
+    networks = [ipaddress.ip_network(cidr) for cidr in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
+    ips = {ipaddress.ip_address(info[4][0]) for info in addresses}
+    return [f'http://{ip}:{port}' for ip in sorted(ips) if any(ip in net for net in networks)]
+
+
 def main():
     parser=argparse.ArgumentParser(description='CineDuo — seu ranking de filmes e séries')
     parser.add_argument('--network',action='store_true',help='Permitir acesso pelo celular na mesma rede Wi-Fi (sem senha).')
@@ -235,8 +249,14 @@ def main():
     print('\n'+'='*55+'\n   CINEDUO  |  Catálogo de filmes e séries\n'+'='*55)
     print(f'\n   Abra no computador: {link}')
     if opts.network:
-        print('   No celular: http://IP-DO-COMPUTADOR:'+str(server.server_port))
-        print('   Use somente em rede Wi-Fi confiável: não há senha de acesso.')
+        print('   Acesso sem senha. Use apenas uma rede privada de confiança.')
+        print('   No celular, conectado ao mesmo Wi-Fi, abra no navegador:')
+        links = phone_links(server.server_port)
+        for url in links:
+            print('   '+url)
+        if len(links) != 1:
+            print('   No Windows, use ipconfig para conferir o IPv4 do adaptador conectado.')
+            print(f'   Formato: http://IP-DO-COMPUTADOR:{server.server_port}')
     print('   Os dados ficam salvos em:',DB)
     print('   Pressione Ctrl+C para encerrar.\n')
     if os.environ.get('CINEDUO_NO_BROWSER')!='1':

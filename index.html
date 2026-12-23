@@ -8,6 +8,7 @@
   <title>CineDuo — Catálogo e Ranking</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css?v=1.16.0">
+  <link rel="stylesheet" href="/draws.css?v=1.16.0">
 </head>
 <body>
 <div class="app-shell">
@@ -39,7 +40,7 @@
       <div class="section-top">
         <div>
           <div class="eyebrow minor">BIBLIOTECA</div>
-          <h2 id="library-title">Classificação <span id="current-count" class="count-label"></span></h2>
+          <h2 id="library-title"><span id="library-label">Classificação</span> <span id="current-count" class="count-label"></span></h2>
         </div>
         <div class="section-actions">
           <button type="button" class="btn ghost" id="refresh-all" title="Consultar novamente capas e notas da OMDb">↻ Atualizar notas e capas</button>
@@ -68,6 +69,7 @@
           <button class="pill-switch" id="actors-view" type="button" title="Veja quem mais apareceu nos filmes assistidos">♙ Ranking de artistas</button>
           <button class="pill-switch" id="sagas-view" type="button" title="Franquias, trilogias e filmes que ainda faltam cadastrar">▣ Sagas e trilogias</button>
           <button class="pill-switch" id="months-view" type="button">★ Meses premiados</button>
+          <button class="pill-switch" id="draws-view" type="button">⚄ Sorteios</button>
           <select class="select sort-select" id="sort-select" aria-label="Ordenar filmes">
             <option value="manual">Minha ordem</option>
             <option value="title">Título (A–Z)</option>
@@ -81,6 +83,40 @@
       <div id="sagas-options" class="sagas-options hidden">
         <div><strong>Pastas de filmes relacionados</strong><small>Filmes com capa colorida já estão no ranking. Cartazes escurecidos ainda não foram cadastrados — não significa necessariamente que vocês não assistiram.</small></div>
       </div>
+      <section id="draws-container" class="hidden" aria-label="Sorteios de filmes">
+        <div class="draw-panel">
+          <div class="draw-modes" role="group" aria-label="Tipo de sorteio">
+            <button type="button" data-mode="wheel" aria-pressed="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8m0 4v8M2 12h8m4 0h8M5 5l5.5 5.5m3 3L19 19M5 19l5.5-5.5m3-3L19 5"/></svg>Roleta
+            </button>
+            <button type="button" data-mode="number" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3L6 21M18 3l-4 18M4 9h17M3 15h17"/></svg>Número
+            </button>
+            <button type="button" data-mode="cards" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="12" height="17" rx="2" transform="rotate(10 15 12)"/><path d="M5 19 2 5l6-1m7 5-3 3 2 4 3-3z"/></svg>Cartas
+            </button>
+          </div>
+          <div id="draw-stage"></div>
+          <div class="draw-controls">
+            <div id="draw-message" role="status" aria-live="polite" aria-atomic="true"></div>
+            <button id="draw-play" type="button" class="btn primary">Girar roleta</button>
+          </div>
+        </div>
+        <fieldset class="draw-pool" id="draw-pool" aria-label="Filmes do sorteio">
+          <div class="draw-pool-title"><h3>Filmes do sorteio</h3><span id="draw-count"></span></div>
+          <p>Marque os filmes do catálogo ou inclua sugestões só para esta sessão.</p>
+          <form id="draw-suggestion">
+            <input id="draw-title" maxlength="250" autocomplete="off" placeholder="Título de outra sugestão" aria-label="Título da sugestão" required>
+            <button class="btn ghost" type="submit">＋ Incluir</button>
+          </form>
+          <div class="draw-filters">
+            <input id="draw-filter" type="search" placeholder="Buscar na lista" aria-label="Buscar nos filmes do sorteio">
+            <button type="button" id="draw-all">Marcar todos</button>
+            <button type="button" id="draw-none">Limpar seleção</button>
+          </div>
+          <div id="draw-list"></div>
+        </fieldset>
+      </section>
       <section id="months-container" class="hidden" aria-label="Meses premiados"></section>
       <div id="tiers-container" class="tiers"></div>
       <div id="grid-container" class="rank-list hidden" aria-label="Classificação geral de filmes e séries"></div>
@@ -194,6 +230,7 @@
   </section>
 </div>
 <div id="toast" role="status" aria-live="polite" class="toast hidden"></div>
+<script src="/draws.js?v=1.16.0" defer></script>
 <script src="/app.js?v=1.16.0" defer></script>
 </body>
 </html>

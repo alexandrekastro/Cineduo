@@ -23,7 +23,7 @@ class CineDuoServer(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory(prefix="cineduo-smoke-")
         cls.folder = Path(cls.tmp.name)
-        for filename in ("app.py", "app.js", "index.html", "style.css", "favicon.svg"):
+        for filename in ("app.py", "app.js", "draws.js", "draws.css", "index.html", "style.css", "favicon.svg"):
             shutil.copy2(SOURCE / filename, cls.folder / filename)
         shutil.copytree(SOURCE / "config", cls.folder / "config", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         with socket.socket() as sock:
@@ -132,7 +132,7 @@ class CineDuoSmokeTests(CineDuoServer):
         self.assertFalse(settings["has_tmdb_key"])
 
     def test_frontend_assets(self):
-        for path in ("/", "/app.js", "/style.css", "/favicon.svg"):
+        for path in ("/", "/app.js", "/draws.js", "/draws.css", "/style.css", "/favicon.svg"):
             status, body = self.request(path)
             self.assertEqual(status, 200)
             self.assertGreater(len(body), 100)
