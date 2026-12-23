@@ -1,23 +1,51 @@
 # CineDuo
 
-A local Python application for tracking and ranking movies and TV series.
+CineDuo is a local Python app for tracking movies and TV series, building personal rankings, and planning movie marathons. The interface is in Brazilian Portuguese.
 
-CineDuo began as a movie list I maintained with my girlfriend in a notepad. I developed it into a personal catalog with custom rankings, metadata lookup, cast statistics, and franchise tracking.
+It started as a movie list I kept with my girlfriend in a notepad. I built CineDuo so we could rank our favorites, remember when we watched them, and see which movies we still have left in a series.
+
+[Installation](#installation) · [Updating CineDuo](#updating-cineduo) · [Changelog](CHANGELOG.md) · [Security and privacy](SECURITY.md)
 
 ## Features
 
-- **Top 3 podium:** gold, silver, and bronze positions, separate from the 0–10 rating tiers.
-- **Two ranking views:** movies grouped by personal score and an overall numbered ranking.
-- **Actor ranking:** appearances across cataloged titles, with portraits and search.
-- **Franchise collections:** sequels, prequels, missing entries, and automatically calculated rating averages.
-- **Editable folders:** create or rename a folder, insert catalog movies or pending titles at a chosen position, and remove entries without deleting movies. The same controls work for detected franchises, including the MCU.
-- **Meses premiados** groups movies by the month and year in **Quando vimos**. Each card shows a count and highlights viewing days. **Filmes sem data** collects undated movies. Both views exclude series.
-- **Movie and series details:** posters, cast, descriptions, trailers, personal ratings, and notes.
-- **API integrations:** OMDb for IMDb ratings and Metascore; TMDb for additional movie metadata and collections.
+- **Personal rankings** group titles by score from 0 to 10 or show them in a single ordered list. The Top 3 podium gives your favorites their own gold, silver, and bronze positions.
+- **Movie and series details** include posters, cast, plot summaries, trailers, ratings, watch dates, and personal notes.
+- **Actor rankings** show how often each performer appears in your catalog. Search by actor or title and optionally include TV series.
+- **Franchise folders** track missing movies and calculate average ratings from cataloged movies with scores. You can edit both custom and automatically detected folders.
+- **Monthly viewing history** groups movies by watch date and highlights the days you watched them.
 
-## Screenshots
+## Installation
 
-### Top 3 podium
+CineDuo runs on Python 3 and a modern web browser. It uses Python's standard library, SQLite, HTML, CSS, and vanilla JavaScript. No additional Python packages are required.
+
+Download and extract the repository ZIP, or clone it with Git.
+
+```bash
+git clone https://github.com/alexandrekastro/Cineduo.git
+cd Cineduo
+```
+
+On Windows, double-click `INICIAR_WINDOWS.bat`. On macOS or Linux, run `python3 app.py` from the project folder. Open [http://127.0.0.1:8765](http://127.0.0.1:8765) if the browser doesn't open automatically.
+
+New installations start with an empty catalog. Choose **Adicionar título → Inserir manualmente** to add your first movie. For automatic lookups, enter your own [OMDb](https://www.omdbapi.com/) and [TMDb](https://www.themoviedb.org/) keys under **Ajustes**. OMDb provides movie information, IMDb ratings, and Metascores. TMDb adds collection discovery and cast information.
+
+## Exploring the catalog
+
+### Viewing history · Meses premiados
+
+Set **Quando vimos** when adding or editing a movie. Open **Meses premiados** and select a month to see only the movies watched that month and year. The calendar highlights viewing days in yellow. **Filmes sem data** lists movies without a valid watch date. Both views exclude TV series.
+
+![Monthly movie counts, highlighted viewing days, and a separate card for undated movies](docs/screenshots/viewing-months.png)
+
+### Movie marathons · Sagas e trilogias
+
+Open **Sagas e trilogias** and choose **Criar pasta** or open an existing folder. Select **Adicionar filme**, choose a movie from the catalog or enter a pending title, then use **Posição na saga** to place it in the sequence. The arrows move a movie one position at a time.
+
+Use **Editar pasta** to rename a folder. Removing a movie from a folder or deleting the whole folder keeps your catalog entries, ratings, and watch dates intact.
+
+<img src="docs/screenshots/edit-collection.png" width="435" alt="Adding a pending movie after Avengers: Doomsday in the MCU folder">
+
+### Rankings and collections
 
 ![Top 3 podium](docs/screenshots/top-3-podium.png)
 
@@ -27,40 +55,28 @@ CineDuo began as a movie list I maintained with my girlfriend in a notepad. I de
 | **Actor ranking** | **Franchise collections** |
 | ![Actor appearances and portraits](docs/screenshots/actor-ranking.png) | ![Franchise and saga cards](docs/screenshots/movie-collections.png) |
 
-*Screenshots are from a local catalog. New installations start with an empty library.*
+## Updating CineDuo
 
-## Technology
+1. In **Ajustes**, download **Backup completo (.json)**. Stop the CineDuo server and make a private copy of the entire `app_data/` folder.
+2. For a Git installation on `main`, run `git pull --ff-only` in the project folder. For a ZIP installation, extract the updated app into a new folder and copy your existing `app_data/` beside the new `app.py` before starting it.
+3. Start CineDuo again and verify your catalog and folders. CineDuo updates the SQLite schema on startup.
 
-- **Backend:** Python (standard library HTTP server)
-- **Frontend:** HTML, CSS, and vanilla JavaScript
-- **Database:** SQLite
-- **External data:** [OMDb](https://www.omdbapi.com/) and [TMDb](https://www.themoviedb.org/)
+The JSON backup includes movies, watch dates, and folder customizations. Restoring it replaces the current catalog. The full `app_data/` copy also preserves local settings, API keys, and cached posters. Keep it private.
 
-No additional Python packages are required.
+## Running the tests
 
-## Installation
-
-Requires Python 3 and a modern web browser.
+Run these commands from the repository root with Python 3.11+ and Node.js 22+. Node.js is only needed for JavaScript checks.
 
 ```bash
-git clone https://github.com/alexandrekastro/Cineduo.git
-cd Cineduo
+python -m unittest discover -s tests -v
+node --check app.js
+node --test tests/months.test.js
 ```
-
-On **Windows**, run `INICIAR_WINDOWS.bat`. On other systems, run:
-
-```bash
-python app.py
-```
-
-Open [http://127.0.0.1:8765](http://127.0.0.1:8765) in your browser.
-
-For automatic metadata retrieval, add your own OMDb and TMDb API keys under **Ajustes (Settings)**. The interface is currently in Brazilian Portuguese.
 
 ## Privacy and usage
 
-All catalog data and API credentials are stored locally in `app_data/`, which is excluded from Git. Do not commit databases, backups, or API keys.
+CineDuo stores catalog data and API credentials locally in `app_data/`, which Git ignores. Keep databases, backups, exports, and API keys out of public commits and screenshots.
 
-The optional local-network mode does not provide user authentication. Do not expose it directly to the public internet.
+The optional local-network mode has no user authentication. Do not expose the server directly to the public internet. See [SECURITY.md](SECURITY.md) for precautions.
 
 This is a personal, non-commercial portfolio project. Third-party movie artwork and data remain subject to their respective owners' terms. This product uses the TMDb API but is not endorsed or certified by TMDb.

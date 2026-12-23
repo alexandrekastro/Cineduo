@@ -28,7 +28,7 @@ from .utils import now
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='CineDuo/1.15'
+    server_version='CineDuo/1.16.0'
     def log_message(self,fmt,*args):
         if os.environ.get('CINEDUO_QUIET')!='1': super().log_message(fmt,*args)
 

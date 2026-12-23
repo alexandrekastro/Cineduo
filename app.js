@@ -331,7 +331,7 @@ async function enrichAllCast(){
 async function loadSagas(){
   state.sagaError=null;
   const response=await api('/api/sagas');
-  if(!Array.isArray(response.sagas))throw Error('Resposta de sagas inválida. Atualize os quatro arquivos do CineDuo 1.11.');
+  if(!Array.isArray(response.sagas))throw Error('Resposta de sagas inválida. Confira se o servidor e a interface usam a mesma versão do CineDuo.');
   state.sagas=response.sagas;
   return state.sagas;
 }
@@ -711,7 +711,7 @@ function render(){
     $('sagas-container').innerHTML=state.sagaLoading
       ?'<div class="saga-loading" role="status">⏳ Buscando as pastas de sagas...</div>'
       :state.sagaError
-      ?`<div class="saga-error" role="alert"><strong>Não foi possível carregar as sagas.</strong><p>${h(state.sagaError)}</p><button type="button" class="btn primary" id="retry-sagas">Tentar novamente</button><small>Se continuar, substitua os quatro arquivos juntos e pressione Ctrl+F5.</small></div>`
+      ?`<div class="saga-error" role="alert"><strong>Não foi possível carregar as sagas.</strong><p>${h(state.sagaError)}</p><button type="button" class="btn primary" id="retry-sagas">Tentar novamente</button><small>Se o problema persistir, reinicie o CineDuo e pressione Ctrl+F5.</small></div>`
       :sagaFolders();
   }else if(state.view==='actors'){
     actorMovieSelect();

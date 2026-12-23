@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.16.0 (unreleased) — Editable folders and monthly viewing history
+
+- Replaced the browser prompt with an in-app folder editor. Create, rename, and delete folders, add catalog movies or pending titles, and choose their position in the sequence.
+- Extended editing to automatically detected collections. Removing a chapter or deleting a folder preserves the movies, ratings, and watch dates in the catalog.
+- Added the 39-film MCU sequence through *Avengers: Doomsday*, immediately after *Spider-Man: Brand New Day*. An existing manual folder with the same name takes priority.
+- Added **Meses premiados** with monthly movie counts, highlighted viewing days, and a separate **Filmes sem data** card. TV series are excluded.
+- Added **Quando vimos** to manual entry and preserved watch dates on CSV import. JSON backups now retain folder edits and exclusions.
+
+See [Updating CineDuo](README.md#updating-cineduo) before upgrading an existing installation.
+
 ## v1.15.0 — Backend modularization
 
 - Split the original `app.py` backend into domain-focused Python modules.
