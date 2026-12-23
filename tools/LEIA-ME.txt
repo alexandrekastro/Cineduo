@@ -1,0 +1,21 @@
+CineDuo portátil para Windows 10 e 11 de 64 bits (x64)
+
+1. Use “Extrair tudo” e escolha uma pasta onde você possa salvar arquivos.
+2. Abra a pasta CineDuo e dê dois cliques em CineDuo.exe.
+3. Deixe o terminal aberto durante o uso. Se o navegador não abrir, acesse
+   http://127.0.0.1:8765
+4. Para encerrar, pressione Ctrl+C no terminal.
+
+A pasta runtime contém o Python oficial do aplicativo. Mantenha todos os
+arquivos juntos. Não é preciso instalar Python ou ter acesso à internet
+para consultar o catálogo local. As buscas externas precisam de internet.
+
+Para transferir seus filmes, notas, sorteios e ajustes, encerre o CineDuo
+nos dois computadores. Copie a pasta app_data do computador original para
+junto de CineDuo.exe antes de abrir pela primeira vez. Mantenha uma cópia
+de segurança e não publique essa pasta, que pode conter chaves de API.
+Se já houver dados no destino, guarde uma cópia antes de substituí-los.
+
+Para usar no celular, feche o modo local e abra INICIAR_CELULAR.bat.
+Use o endereço exibido no terminal em uma rede Wi-Fi privada de confiança.
+Qualquer pessoa com acesso ao servidor pode alterar o catálogo sem senha.

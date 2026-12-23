@@ -17,6 +17,16 @@ It started as a movie list I kept with my girlfriend in a notepad. I built CineD
 
 ## Installation
 
+### Portable Windows package
+
+On Windows 10 or 11 x64, the `CineDuo-Windows-x64.zip` package includes its own Python runtime. Use **Extract All** in a writable folder, keep the files together, and double-click **CineDuo.exe**. Keep the console open while using CineDuo. Press **Ctrl+C** there to stop the server.
+
+To bring your library to another computer, close CineDuo on both computers. Copy the entire `app_data/` folder beside `CineDuo.exe` before starting the new copy. This transfers saved draws, rankings, posters and private API keys. The two copies are independent.
+
+GitHub's **Code → Download ZIP** contains source files. To build a portable ZIP from those files, see [Building for Windows](#building-for-windows).
+
+### Running from source
+
 CineDuo runs on Python 3 and a modern web browser. It uses Python's standard library, SQLite, HTML, CSS, and vanilla JavaScript. No additional Python packages are required.
 
 Download and extract the repository ZIP, or clone it with Git.
@@ -94,6 +104,16 @@ The JSON backup includes movies, watch dates, folder customizations, and saved d
 ### If the catalog does not load
 
 If the counters stay blank and the tabs are missing, reload with **Ctrl+F5**. If the problem persists, stop CineDuo with **Ctrl+C**, make a private copy of `app_data/`, and extract the entire package beside `app.py`. Start CineDuo from the extracted folder. If only the draw scripts are missing, the rest of the catalog remains available.
+
+## Building for Windows
+
+Maintainers can build the Windows x64 package with Python 3.11+ and Zig 0.14.1 on the build machine. Run the following from the repository root with `zig` on PATH.
+
+```bash
+python tools/build_portable.py
+```
+
+The builder verifies the official CPython embeddable ZIP against the SHA-256 digest from Python.org, compiles the console launcher and writes `CineDuo-Windows-x64.zip`. Use `--runtime path/to/python-3.14.11-embed-amd64.zip` for an offline build. Keep the included Python license in `runtime/`. The archive contains only the application files, launcher, instructions and runtime. Build a fresh ZIP for distribution to keep personal data private.
 
 ## Running the tests
 

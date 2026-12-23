@@ -2,6 +2,7 @@
 
 ## v1.16.0 (unreleased) — Movie draws, editable folders, and viewing history
 
+- Added a portable Windows x64 package with a local CPython runtime, a double-click launcher and support for the existing phone launcher.
 - Added **Sorteios** with named lists for movies you want to see. Find movies by IMDb ID, link, or title, or add them manually. Ranked movies skip future rounds.
 - Added a spinning wheel with movie titles, a playable claw machine with numbered capsules, and a card game where the last movie wins.
 - Fixed instant wheel results with reduced motion enabled. Both the center and the spin button now start a visible spin, and the slice under the pointer determines the winner.
