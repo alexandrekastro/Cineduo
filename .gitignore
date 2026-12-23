@@ -41,3 +41,5 @@ Thumbs.db
 *.zip
 *.7z
 *.rar
+/runtime/
+/CineDuo.exe

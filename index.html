@@ -7,7 +7,8 @@
   <meta name="description" content="CineDuo: catálogo e ranking de filmes, séries, artistas e sagas.">
   <title>CineDuo — Catálogo e Ranking</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=1.14">
+  <link rel="stylesheet" href="/style.css?v=1.16.0-3">
+  <link rel="stylesheet" href="/draws.css?v=1.16.0-3">
 </head>
 <body>
 <div class="app-shell">
@@ -24,6 +25,23 @@
   </header>
 
   <main>
+    <div id="startup-status" class="progress" role="status">
+      <strong id="startup-message">Carregando o CineDuo…</strong>
+      <a href="/">Recarregar</a> · <a href="/api/export.json" download="CineDuo-backup.json">Baixar backup</a>
+      <noscript>Ative o JavaScript no navegador para abrir o catálogo.</noscript>
+    </div>
+    <script>
+      // This check must run even if the response ends before the app scripts.
+      document.addEventListener('DOMContentLoaded', ()=>{
+        if(typeof init==='function')return;
+        if(!location.search && !document.getElementById('catalog-script')){
+          location.replace('/?recarregar=1');
+          return;
+        }
+        document.getElementById('startup-message').textContent=
+          'A página não carregou por completo. Feche o CineDuo e extraia todos os arquivos na pasta do app.py. Preserve a pasta app_data.';
+      });
+    </script>
     <section class="intro">
       <div class="eyebrow"><span class="live-dot"></span> CINEDUO / PAINEL</div>
       <h1>Catálogo <em>&amp; Ranking</em></h1>
@@ -39,14 +57,14 @@
       <div class="section-top">
         <div>
           <div class="eyebrow minor">BIBLIOTECA</div>
-          <h2 id="library-title">Classificação <span id="current-count" class="count-label"></span></h2>
+          <h2 id="library-title"><span id="library-label">Classificação</span> <span id="current-count" class="count-label"></span></h2>
         </div>
         <div class="section-actions">
           <button type="button" class="btn ghost" id="refresh-all" title="Consultar novamente capas e notas da OMDb">↻ Atualizar notas e capas</button>
           <button type="button" class="btn ghost hidden" id="enrich-actors" title="Completar elencos e fotos pela TMDb">↻ Completar elencos</button>
           <div id="saga-head-actions" class="saga-head-actions hidden" aria-label="Ações das sagas">
             <button id="scan-sagas" type="button" class="btn outline">↻ Descobrir mais sagas</button>
-            <button id="create-saga" type="button" class="btn ghost">＋ Criar pasta manual</button>
+            <button id="create-saga" type="button" class="btn ghost">＋ Criar pasta</button>
           </div>
         </div>
       </div>
@@ -67,6 +85,8 @@
           <button class="pill-switch" id="grid-view" type="button" title="Ranking completo em ordem, do 1º até o último">≡ Ranking geral</button>
           <button class="pill-switch" id="actors-view" type="button" title="Veja quem mais apareceu nos filmes assistidos">♙ Ranking de artistas</button>
           <button class="pill-switch" id="sagas-view" type="button" title="Franquias, trilogias e filmes que ainda faltam cadastrar">▣ Sagas e trilogias</button>
+          <button class="pill-switch" id="months-view" type="button">★ Meses premiados</button>
+          <button class="pill-switch" id="draws-view" type="button" disabled>⚄ Sorteios</button>
           <select class="select sort-select" id="sort-select" aria-label="Ordenar filmes">
             <option value="manual">Minha ordem</option>
             <option value="title">Título (A–Z)</option>
@@ -80,12 +100,77 @@
       <div id="sagas-options" class="sagas-options hidden">
         <div><strong>Pastas de filmes relacionados</strong><small>Filmes com capa colorida já estão no ranking. Cartazes escurecidos ainda não foram cadastrados — não significa necessariamente que vocês não assistiram.</small></div>
       </div>
+      <section id="draws-container" class="hidden" aria-label="Sorteios de filmes">
+        <div id="draw-library"></div>
+        <div id="draw-detail" class="hidden">
+          <div class="draw-header">
+            <button type="button" id="draw-back" class="btn ghost">← Sorteios</button>
+            <h3 id="draw-name"></h3>
+            <button type="button" id="draw-delete" class="btn danger">Excluir sorteio</button>
+          </div>
+          <div class="draw-layout">
+            <div class="draw-panel">
+              <div class="draw-modes" role="group" aria-label="Tipo de sorteio">
+                <button type="button" data-mode="wheel" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8m0 4v8M2 12h8m4 0h8M5 5l5.5 5.5m3 3L19 19M5 19l5.5-5.5m3-3L19 5"/></svg>Roleta
+                </button>
+                <button type="button" data-mode="claw" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v6M8 8h8l4 6-4 6m-8 0-4-6 4-6"/><circle cx="12" cy="17" r="4"/></svg>Garra
+                </button>
+                <button type="button" data-mode="cards" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="12" height="17" rx="2" transform="rotate(10 15 12)"/><path d="M5 19 2 5l6-1m7 5-3 3 2 4 3-3z"/></svg>Cartas
+                </button>
+              </div>
+              <div id="draw-stage"></div>
+              <div class="draw-controls">
+                <div id="draw-message" role="status" aria-live="polite" aria-atomic="true"></div>
+                <div class="draw-buttons">
+                  <button id="claw-left" type="button" class="btn ghost hidden" aria-label="Mover garra à esquerda">←</button>
+                  <button id="draw-play" type="button" class="btn primary">Girar roleta</button>
+                  <button id="claw-right" type="button" class="btn ghost hidden" aria-label="Mover garra à direita">→</button>
+                </div>
+              </div>
+            </div>
+            <div class="draw-pool" id="draw-pool">
+              <div class="draw-pool-title"><h3>Filmes para ver</h3><span id="draw-count"></span></div>
+              <form id="draw-search">
+                <label for="draw-query">Código IMDb, link ou título</label>
+                <div class="draw-row"><input id="draw-query" required maxlength="500" placeholder="Ex. tt0133093" autocomplete="off">
+                  <button class="btn primary" type="submit">Buscar</button></div>
+              </form>
+              <div id="draw-results" aria-live="polite"></div>
+              <details id="draw-offline"><summary>Adicionar manualmente</summary>
+                <form id="draw-manual" class="draw-row">
+                  <input id="draw-title" maxlength="250" aria-label="Título do filme" required placeholder="Título do filme">
+                  <input id="draw-year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" aria-label="Ano opcional" placeholder="Ano">
+                  <button class="btn ghost" type="submit">Incluir</button>
+                </form>
+              </details>
+              <div id="draw-list"></div>
+            </div>
+          </div>
+        </div>
+        <dialog id="draw-dialog" aria-labelledby="draw-dialog-title">
+          <form id="draw-dialog-form">
+            <div class="eyebrow minor">CINEDUO / SORTEIOS</div>
+            <h3 id="draw-dialog-title"></h3>
+            <div class="field" id="draw-name-field">
+              <label for="draw-new-name">Nome do sorteio</label>
+              <input id="draw-new-name" maxlength="100" placeholder="Ex. Suspense de sexta" autocomplete="off">
+            </div>
+            <p id="draw-warning"></p>
+            <div class="draw-row"><button type="button" class="btn ghost" id="draw-cancel">Cancelar</button>
+              <button type="submit" id="draw-confirm" class="btn primary"></button></div>
+          </form>
+        </dialog>
+      </section>
+      <section id="months-container" class="hidden" aria-label="Meses premiados"></section>
       <div id="tiers-container" class="tiers"></div>
       <div id="grid-container" class="rank-list hidden" aria-label="Classificação geral de filmes e séries"></div>
       <div id="artists-container" class="artists-list hidden" aria-label="Ranking de artistas"></div>
       <div id="sagas-container" class="sagas-container hidden" aria-label="Pastas de sagas e trilogias"></div>
     </section>
-    <footer><span>CINE<span class="brand-accent">DUO</span></span><span>Catálogo e classificação pessoal · CineDuo v1.14</span><span>Dados externos: OMDb / IMDb / Metacritic</span></footer>
+    <footer><span>CINE<span class="brand-accent">DUO</span></span><span>Catálogo e classificação pessoal · CineDuo v1.16.0</span><span>Dados externos: OMDb / IMDb / Metacritic</span></footer>
   </main>
 </div>
 
@@ -116,6 +201,7 @@
         <div class="field"><label for="manual-type">Tipo de título</label><select id="manual-type" class="select"><option value="movie">🎬 Filme</option><option value="series">📺 Série</option></select></div>
         <div class="two-col"><div class="field"><label for="manual-title">Título *</label><input id="manual-title" required placeholder="Nome do filme ou série"></div><div class="field"><label for="manual-year">Ano</label><input id="manual-year" placeholder="2026" maxlength="9"></div></div>
         <div class="two-col"><div class="field"><label for="manual-score">Nossa nota</label><select id="manual-score" class="select score-select"></select></div><div class="field"><label for="manual-imdb">ID IMDb (opcional)</label><input id="manual-imdb" placeholder="tt1234567"></div></div>
+        <div class="field"><label for="manual-date">Quando vimos</label><input id="manual-date" type="date"></div>
         <div class="field"><label for="manual-poster">Link da capa original (opcional)</label><input id="manual-poster" placeholder="https://..."></div>
         <div class="field"><label for="manual-trailer">Link do trailer no YouTube (opcional)</label><input id="manual-trailer" type="url" placeholder="https://www.youtube.com/watch?v=..."></div>
         <div class="field"><label for="manual-actors">Elenco principal (opcional)</label><input id="manual-actors" placeholder="Ex.: Actor A, Actriz B, Actor C"><small>Separe os nomes por vírgula para incluir no ranking de artistas.</small></div>
@@ -191,6 +277,8 @@
   </section>
 </div>
 <div id="toast" role="status" aria-live="polite" class="toast hidden"></div>
-<script src="/app.js?v=1.14" defer></script>
+<script src="/draw-games.js?v=1.16.0-3" defer></script>
+<script src="/draws.js?v=1.16.0-3" defer></script>
+<script id="catalog-script" src="/app.js?v=1.16.0-3" defer></script>
 </body>
 </html>

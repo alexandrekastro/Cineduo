@@ -10,10 +10,12 @@ from urllib.parse import parse_qs
 from urllib.parse import urlencode
 from urllib.parse import urlparse
 import argparse
+import ipaddress
 import json
 import mimetypes
 import os
 import re
+import socket
 import sqlite3
 import threading
 import webbrowser
@@ -21,14 +23,15 @@ import webbrowser
 from .artists import actor_manual_add, actor_photo, actor_rankings, enrich_movie_cast, set_actor_photo
 from .config import DB, POSTERS, ROOT
 from .database import COLUMNS, connection, get_setting, save_setting, setup
+from .draws import draw_api, list_draws
 from .library import add_movie, all_movies, change_top3, csv_export, edit_movie, get_movie, import_data, move_movie, sync_movie
 from .providers import external_json, get_remote
-from .sagas import reorder_saga, saga_add_part, saga_create, saga_list, saga_scan_tmdb
+from .sagas import reorder_saga, saga_add_part, saga_create, saga_delete, saga_list, saga_remove_part, saga_rename, saga_scan_tmdb
 from .utils import now
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version='CineDuo/1.15'
+    server_version='CineDuo/1.16.0'
     def log_message(self,fmt,*args):
         if os.environ.get('CINEDUO_QUIET')!='1': super().log_message(fmt,*args)
 
@@ -40,7 +43,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(body)))
         self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Cache-Control','no-store' if mime.startswith('application/json') else 'no-cache, max-age=0, must-revalidate')
+        self.send_header('Cache-Control','no-cache, must-revalidate' if mime.startswith('image/') else 'no-store')
         self.end_headers()
         try: self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError): pass
@@ -48,6 +51,7 @@ class Handler(BaseHTTPRequestHandler):
     def serve_static(self,path):
         path=urlparse(path).path
         static={'/':'index.html','/index.html':'index.html','/style.css':'style.css',
+                '/draw-games.js':'draw-games.js','/draws.js':'draws.js','/draws.css':'draws.css',
                 '/app.js':'app.js','/favicon.svg':'favicon.svg'}
         if path in static:
             filename=ROOT/static[path]
@@ -56,9 +60,15 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.respond({'error':'Caminho não encontrado.'},404); return
         if not filename.is_file(): self.respond({'error':'Arquivo não encontrado.'},404); return
-        typ=mimetypes.guess_type(str(filename))[0] or 'application/octet-stream'
-        if filename.suffix=='.js': typ='text/javascript'
-        self.respond(filename.read_bytes(),mime=typ+'; charset=utf-8' if typ.startswith('text/') else typ)
+        # Keep the app independent of Windows file associations for web assets.
+        types={'.html':'text/html', '.js':'text/javascript', '.css':'text/css'}
+        typ=types.get(filename.suffix) or mimetypes.guess_type(str(filename))[0] or 'application/octet-stream'
+        data=filename.read_bytes()
+        if filename.suffix=='.html' and not data.rstrip().endswith(b'</html>'):
+            self.respond('O arquivo index.html está incompleto. Feche o CineDuo e extraia o pacote '
+                         'inteiro na pasta do app.py. Preserve a pasta app_data.', 500, 'text/plain; charset=utf-8')
+            return
+        self.respond(data,mime=typ+'; charset=utf-8' if typ.startswith('text/') else typ)
 
     def parse_body(self):
         n=int(self.headers.get('Content-Length','0'))
@@ -69,6 +79,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed=urlparse(self.path)
         path=parsed.path
         q=parse_qs(parsed.query)
+        draw = re.fullmatch(r'/api/draws(?:/(\d+)(?:/movies/(\d+))?)?', path)
+        if draw:
+            return draw_api(method, *draw.groups(), self.parse_body() if method=='POST' else {})
         if method=='GET' and path=='/api/movies': return all_movies()
         if method=='GET' and path=='/api/actors':
             return {'artists':actor_rankings(q.get('include_series',['0'])[0]=='1')}
@@ -81,10 +94,16 @@ class Handler(BaseHTTPRequestHandler):
             p=self.parse_body();return saga_scan_tmdb(p.get('limit',6),p.get('offset',0))
         if method=='POST' and path=='/api/sagas':
             p=self.parse_body();return saga_create(p.get('name'))
+        if method=='PATCH' and path=='/api/sagas':
+            p=self.parse_body();return saga_rename(p['key'],p.get('name'))
+        if method=='DELETE' and path=='/api/sagas':
+            return saga_delete(self.parse_body()['key'])
+        if method=='DELETE' and path=='/api/sagas/part':
+            p=self.parse_body();return saga_remove_part(p['key'],p['part_key'])
         if method=='POST' and path=='/api/sagas/rating':
             raise ValueError('As notas de sagas agora são calculadas automaticamente a partir das notas dos filmes. Atualize a página (Ctrl+F5).')
         if method=='POST' and path=='/api/sagas/part':
-            p=self.parse_body();return saga_add_part(p['key'],p.get('title'),p.get('year'),p.get('imdb_id'))
+            p=self.parse_body();return saga_add_part(p['key'],p.get('title'),p.get('year'),p.get('imdb_id'),p.get('movie_id'),p.get('after'))
         if method=='GET' and path=='/api/actor-photo':
             return actor_photo(q.get('name',[''])[0])
         if method=='POST' and path=='/api/actor-photo':
@@ -159,6 +178,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(csv_export(),mime='text/csv; charset=utf-8'); return None
         if method=='GET' and path=='/api/export.json':
             with connection() as db:
+                draws=list_draws(db, backup=True)
                 folders=[dict(r) for r in db.execute('SELECT * FROM saga_folders')]
                 parts=[dict(r) for r in db.execute('SELECT * FROM saga_parts ORDER BY saga_key,part_order')]
                 photos=[dict(r) for r in db.execute('SELECT * FROM actor_photos WHERE url IS NOT NULL AND url != ? ',('',))]
@@ -167,10 +187,11 @@ class Handler(BaseHTTPRequestHandler):
                 manual=[{'imdb_id':r['imdb_id'],'artist_name':r['artist_name']}
                         for r in db.execute('SELECT m.imdb_id,c.artist_name FROM manual_movie_cast c '
                                             'JOIN movies m ON m.id=c.movie_id WHERE m.imdb_id IS NOT NULL')]
+                exclusions=[dict(r) for r in db.execute('SELECT * FROM saga_exclusions')]
                 saga_order=[dict(r) for r in db.execute('SELECT * FROM saga_part_order ORDER BY saga_key,sort_index')]
-            backup={'format':'CineDuo','version':3,'exported_at':now(),
-                'movies':[{k:v for k,v in m.items() if k in COLUMNS or k in ('sort_order','top3_position')} for m in all_movies()],
-                'saga_folders':folders,'saga_parts':parts,'actor_photos':photos,
+            backup={'format':'CineDuo','draws':draws,'version':3,'exported_at':now(),
+                'movies':[{k:v for k,v in m.items() if k in COLUMNS or k in ('id','sort_order','top3_position')} for m in all_movies()],
+                'saga_exclusions':exclusions,'saga_folders':folders,'saga_parts':parts,'actor_photos':photos,
                 'verified_cast':verified,'manual_cast':manual,'saga_part_order':saga_order}
             self.respond(json.dumps(backup,ensure_ascii=False,indent=2),mime='application/json; charset=utf-8'); return None
         if method=='POST' and path=='/api/import':
@@ -216,6 +237,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self): self.handle_route('DELETE')
 
 
+def phone_links(port):
+    """List private IPv4 addresses without contacting an external service."""
+    try:
+        addresses = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except OSError:
+        return []
+    networks = [ipaddress.ip_network(cidr) for cidr in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
+    ips = {ipaddress.ip_address(info[4][0]) for info in addresses}
+    return [f'http://{ip}:{port}' for ip in sorted(ips) if any(ip in net for net in networks)]
+
+
 def main():
     parser=argparse.ArgumentParser(description='CineDuo — seu ranking de filmes e séries')
     parser.add_argument('--network',action='store_true',help='Permitir acesso pelo celular na mesma rede Wi-Fi (sem senha).')
@@ -228,8 +260,14 @@ def main():
     print('\n'+'='*55+'\n   CINEDUO  |  Catálogo de filmes e séries\n'+'='*55)
     print(f'\n   Abra no computador: {link}')
     if opts.network:
-        print('   No celular: http://IP-DO-COMPUTADOR:'+str(server.server_port))
-        print('   Use somente em rede Wi-Fi confiável: não há senha de acesso.')
+        print('   Acesso sem senha. Use apenas uma rede privada de confiança.')
+        print('   No celular, conectado ao mesmo Wi-Fi, abra no navegador:')
+        links = phone_links(server.server_port)
+        for url in links:
+            print('   '+url)
+        if len(links) != 1:
+            print('   No Windows, use ipconfig para conferir o IPv4 do adaptador conectado.')
+            print(f'   Formato: http://IP-DO-COMPUTADOR:{server.server_port}')
     print('   Os dados ficam salvos em:',DB)
     print('   Pressione Ctrl+C para encerrar.\n')
     if os.environ.get('CINEDUO_NO_BROWSER')!='1':

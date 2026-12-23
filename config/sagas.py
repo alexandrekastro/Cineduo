@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 import re
 
 from .database import connection, get_setting
-from .library import all_movies
+from .library import all_movies, get_movie
 from .providers import external_json
 from .saga_data import SAGA_CATALOG, SAGA_STORY_ORDER, SAGA_STORY_YEARS
 from .utils import imdb_id_from_input, now, safe_title
@@ -19,27 +19,40 @@ def saga_part_key(part):
     if part.get('tmdb_id'):return 'tmdb:'+str(part['tmdb_id'])
     return 'title:'+re.sub(r'[^a-z0-9]+','-',safe_title(part.get('title') or '')).strip('-')+':'+str(part.get('year') or '')
 
+def get_saga(key):
+    folder = next((x for x in saga_list() if x['key'] == key), None)
+    if not folder:
+        raise ValueError('Saga não encontrada.')
+    return folder
+
+
+def save_order(db, key, parts):
+    db.execute('DELETE FROM saga_part_order WHERE saga_key=?', (key,))
+    db.executemany('INSERT INTO saga_part_order(saga_key,part_key,sort_index) VALUES(?,?,?)',
+                   [(key, saga_part_key(part), i) for i, part in enumerate(parts)])
+
+
 def reorder_saga(key,index,action):
-    """Permite ordenar coleções TMDb pela história, inclusive após ressincronizar."""
     if action not in ('up','down'):raise ValueError('Movimento inválido.')
-    folder=next((x for x in saga_list() if x['key']==key),None)
-    if not folder:raise ValueError('Saga não encontrada.')
-    parts=folder['parts'];index=int(index)
+    folder = get_saga(key)
+    parts = folder['parts']
+    index=int(index)
     other=index+(-1 if action=='up' else 1)
     if index<0 or index>=len(parts) or other<0 or other>=len(parts):return {'ok':True}
     parts[index],parts[other]=parts[other],parts[index]
     with connection() as db:
-        db.execute('DELETE FROM saga_part_order WHERE saga_key=?',(key,))
-        db.executemany('INSERT INTO saga_part_order(saga_key,part_key,sort_index) VALUES(?,?,?)',
-                       [(key,saga_part_key(part),i) for i,part in enumerate(parts)])
+        customize(db, folder)
+        save_order(db, key, parts)
     return {'ok':True}
+
 
 def saga_norm(s):
     return re.sub(r'[^a-z0-9]+',' ',safe_title(s)).strip()
 
 def saga_movie_match(part,m):
     imdb=part.get('imdb_id')
-    if imdb and imdb==str(m.get('imdb_id') or '').lower(): return True
+    if imdb and m.get('imdb_id'):
+        return imdb==str(m['imdb_id']).lower()
     # Comparamos ano e títulos normalizados para não confundir remakes homônimos.
     year=str(part.get('year') or '')[:4];myear=str(m.get('year') or '')[:4]
     if year and myear and year!=myear: return False
@@ -47,19 +60,22 @@ def saga_movie_match(part,m):
     aliases={saga_norm(a) for a in [part.get('title')]+part.get('aliases',[]) if a}
     return bool(names & aliases)
 
-def saga_detected():
-    """Pastas locais confiáveis, ativadas somente se há filme cadastrado."""
-    items=all_movies()
-    result=[]
-    for slug,data in SAGA_CATALOG.items():
-        order={imdb:i for i,imdb in enumerate(SAGA_STORY_ORDER.get(slug,[]))}
-        source_parts=sorted(data['parts'],key=lambda p:(order.get(p[2],1000),data['parts'].index(p))) if order else data['parts']
-        parts=[{'title':p[0],'year':str(p[1]),'imdb_id':p[2],
-                'aliases':p[3],'tmdb_id':None,'poster':None,'timeline_year':SAGA_STORY_YEARS.get(p[2])} for p in source_parts]
-        if any(m.get('content_type')!='series' and saga_movie_match(part,m) for part in parts for m in items):
-            result.append({'key':'known:'+slug,'name':data['name'],'source':'curated',
-                           'order_basis':'story' if order else 'series','parts':parts})
-    return result
+def curated_folders():
+    for slug, data in SAGA_CATALOG.items():
+        order = {imdb:i for i,imdb in enumerate(SAGA_STORY_ORDER.get(slug,[]))}
+        entries = sorted(data['parts'], key=lambda p:order.get(p[2],1000))
+        parts = [{'title':p[0], 'year':str(p[1]), 'imdb_id':p[2], 'aliases':p[3],
+                  'tmdb_id':None, 'poster':None, 'timeline_year':SAGA_STORY_YEARS.get(p[2])}
+                 for p in entries]
+        yield {'key':'known:'+slug, 'name':data['name'], 'source':'curated',
+               'order_basis':'story' if order else 'series', 'parts':parts}
+
+
+def same_part(part, candidate):
+    return (saga_part_key(part) == saga_part_key(candidate)
+            or saga_movie_match(part, candidate)
+            or (part.get('movie') and saga_movie_match(candidate, part['movie'])))
+
 
 def safe_numeric_rating(raw, low, high):
     """Converte valores OMDb ou notas já registradas, ignorando N/A e inválidos.
@@ -87,38 +103,65 @@ def saga_list():
     """
     movies=[m for m in all_movies() if m.get('content_type')!='series']
     with connection() as db:
-        rows=[dict(r) for r in db.execute('SELECT * FROM saga_folders')]
-        parts={r['saga_key']:[] for r in rows}
+        rows = {r['saga_key']:dict(r) for r in db.execute('SELECT * FROM saga_folders')}
+        parts = {}
         for r in db.execute('SELECT * FROM saga_parts ORDER BY part_order,id'):
-            if r['saga_key'] in parts: parts[r['saga_key']].append(dict(r))
-        mappings={r['movie_id']:r['tmdb_id'] for r in db.execute('SELECT * FROM movie_tmdb')}
-        manual_order={}
+            parts.setdefault(r['saga_key'], []).append(dict(r))
+        excluded = {(r['saga_key'],r['part_key']) for r in db.execute('SELECT * FROM saga_exclusions')}
+        mappings = {r['movie_id']:r['tmdb_id'] for r in db.execute('SELECT * FROM movie_tmdb')}
+        manual_order = {}
         for item in db.execute('SELECT saga_key,part_key,sort_index FROM saga_part_order'):
             manual_order.setdefault(item['saga_key'],{})[item['part_key']]=item['sort_index']
-    result=[];matching_known=set()
-    for folder in saga_detected():
-        if any(row['saga_key']==folder['key'] and row['hidden'] for row in rows):continue
-        for part in folder['parts']:
-            part['movie']=next((m for m in movies if saga_movie_match(part,m)),None)
-            if part['movie']:matching_known.add(part['movie']['id'])
-        result.append(folder)
-    for row in rows:
-        if row['saga_key'].startswith('known:') or row['hidden']:continue
-        folder={'key':row['saga_key'],'name':row['name'],'source':row['source'],
-                'order_basis':'release' if row['source']=='tmdb' else 'manual','parts':[]}
-        for part in parts.get(row['saga_key'],[]):
-            linked=next((m for m in movies if (part['tmdb_id'] and mappings.get(m['id'])==part['tmdb_id']) or
-                          saga_movie_match({'title':part['title'],'year':part['year'],
-                                            'imdb_id':part['imdb_id'],'aliases':[]},m)),None)
-            folder['parts'].append({'title':part['title'],'year':part['year'],'imdb_id':part['imdb_id'],
-                                    'tmdb_id':part['tmdb_id'],'poster':part['poster'],'id':part['id'],
-                                    'movie':linked})
-        if row['source']=='tmdb' and folder['parts'] and all(
-            (part.get('movie') and part['movie']['id'] in matching_known)
-            for part in folder['parts'] if part.get('movie')) and any(
-                part.get('movie') for part in folder['parts']):
+
+    # As pastas conhecidas são virtuais. Só as alterações ficam no SQLite.
+    folders = list(curated_folders())
+    manual_names = {saga_norm(r['name']) for r in rows.values() if r['source']=='manual'}
+    for key, row in rows.items():
+        if not key.startswith('known:'):
+            folders.append({'key':key, 'name':row['name'], 'source':row['source'],
+                            'order_basis':'release' if row['source']=='tmdb' else 'manual', 'parts':[]})
+    movies_by_id = {m['id']:m for m in movies}
+    result = []
+    matching_known = set()
+    for folder in folders:
+        key, source = folder['key'], folder['source']
+        row = rows.get(key, {})
+        if row.get('hidden'):
             continue
-        if row['source']=='manual' or any(part.get('movie') for part in folder['parts']):result.append(folder)
+        if source=='curated' and not row and saga_norm(folder['name']) in manual_names:
+            continue
+        folder['name'] = row.get('name', folder['name'])
+        entries = folder['parts'] + parts.get(key, [])
+        if source == 'tmdb':
+            # Priorizar capítulos inseridos pelo usuário se a TMDb os descobrir depois.
+            entries.sort(key=lambda p:bool(p.get('tmdb_id')))
+        folder['parts'] = []
+        seen_keys, linked_ids = set(), set()
+        for part in entries:
+            part_key = saga_part_key(part)
+            if (key,part_key) in excluded or part_key in seen_keys:
+                continue
+            if source=='tmdb' and part.get('tmdb_id') and any(
+                    not p.get('tmdb_id') and same_part(p, part) for p in folder['parts']):
+                continue
+            linked = movies_by_id.get(part.get('movie_id'))
+            if not linked:
+                linked = next((m for m in movies if
+                               (part['tmdb_id'] and mappings.get(m['id'])==part['tmdb_id'])
+                               or saga_movie_match(part,m)), None)
+            if linked:
+                if linked['id'] in linked_ids:
+                    continue
+                linked_ids.add(linked['id'])
+            seen_keys.add(part_key)
+            part.update(movie=linked, part_key=part_key)
+            folder['parts'].append(part)
+        if source=='curated':
+            matching_known.update(linked_ids)
+        if source!='manual' and not row.get('customized'):
+            if not linked_ids or (source=='tmdb' and linked_ids <= matching_known):
+                continue
+        result.append(folder)
     for folder in result:
         overrides=manual_order.get(folder['key']) or {}
         if overrides:
@@ -140,35 +183,110 @@ def saga_list():
             folder[output+'_count']=len(values)
         # Alias para clientes que esperam um campo rating. Não salva nada.
         folder['rating']=folder['movie_average']
-        folder['parts']=[{k:v for k,v in part.items() if k!='aliases'}
-                         for part in folder['parts']]
     result.sort(key=lambda d:(d['movie_average'] is None,
                    -(d['movie_average'] if d['movie_average'] is not None else 0),
                    not d['complete'],-d['registered'],saga_norm(d['name'])))
     return result
 
-def saga_create(name):
-    name=str(name or '').strip()
-    if len(name)<2 or len(name)>100:raise ValueError('Informe o nome da saga (2–100 caracteres).')
-    import secrets
-    key='manual:'+secrets.token_hex(7)
-    with connection() as db:
-        db.execute('INSERT INTO saga_folders(saga_key,name,source,created_at) VALUES(?,?,?,?)',(key,name,'manual',now()))
-    return {'key':key,'name':name}
+def validate_name(name):
+    name = str(name or '').strip()
+    if not 2 <= len(name) <= 100:
+        raise ValueError('Informe o nome da saga (2–100 caracteres).')
+    return name
 
-def saga_add_part(key,title,year=None,imdb_id=None):
-    if not re.fullmatch(r'manual:[a-z0-9]{14}',key):raise ValueError('Adições manuais são permitidas em sagas criadas por você.')
-    title=str(title or '').strip()
-    if not 2<=len(title)<=220:raise ValueError('Título inválido.')
-    year=str(year or '').strip()[:4]
-    if year and not re.fullmatch(r'(?:19|20)\d{2}',year):raise ValueError('Informe ano válido.')
-    imdb_id=imdb_id_from_input(imdb_id) if imdb_id else None
+
+def saga_create(name):
+    import secrets
+    name = validate_name(name)
+    key = 'manual:'+secrets.token_hex(7)
     with connection() as db:
-        if not db.execute('SELECT 1 FROM saga_folders WHERE saga_key=?',(key,)).fetchone():raise ValueError('Saga não encontrada.')
-        order=db.execute('SELECT COALESCE(MAX(part_order),0)+1 FROM saga_parts WHERE saga_key=?',(key,)).fetchone()[0]
-        db.execute('INSERT INTO saga_parts (saga_key,title,year,imdb_id,part_order) VALUES(?,?,?,?,?)',
-                   (key,title,year or None,imdb_id,order))
+        db.execute('INSERT INTO saga_folders(saga_key,name,source,created_at) VALUES(?,?,?,?)',
+                   (key, name, 'manual', now()))
+    return {'key':key, 'name':name}
+
+
+def customize(db, folder):
+    db.execute('INSERT INTO saga_folders(saga_key,name,source,created_at,customized) '
+               'VALUES(?,?,?,?,1) ON CONFLICT(saga_key) DO UPDATE SET customized=1',
+               (folder['key'], folder['name'], folder['source'], now()))
+
+
+def saga_rename(key, name):
+    folder = get_saga(key)
+    name = validate_name(name)
+    with connection() as db:
+        customize(db, folder)
+        db.execute('UPDATE saga_folders SET name=? WHERE saga_key=?', (name, key))
+    return {'key':key, 'name':name}
+
+
+def saga_delete(key):
+    folder = get_saga(key)
+    with connection() as db:
+        db.execute('DELETE FROM saga_part_order WHERE saga_key=?', (key,))
+        db.execute('DELETE FROM saga_exclusions WHERE saga_key=?', (key,))
+        db.execute('DELETE FROM saga_parts WHERE saga_key=?', (key,))
+        if folder['source']=='manual':
+            db.execute('DELETE FROM saga_folders WHERE saga_key=?', (key,))
+        else:
+            # Não recriar pastas excluídas na próxima descoberta.
+            customize(db, folder)
+            db.execute('UPDATE saga_folders SET hidden=1 WHERE saga_key=?', (key,))
     return {'ok':True}
+
+
+def saga_remove_part(key, part_key):
+    folder = get_saga(key)
+    part = next((p for p in folder['parts'] if p['part_key']==part_key), None)
+    if not part:
+        raise ValueError('Filme não encontrado na pasta.')
+    with connection() as db:
+        customize(db, folder)
+        if part.get('id') and not part.get('tmdb_id'):
+            db.execute('DELETE FROM saga_parts WHERE id=?', (part['id'],))
+        else:
+            db.execute('INSERT INTO saga_exclusions VALUES(?,?)', (key, part_key))
+        db.execute('DELETE FROM saga_part_order WHERE saga_key=? AND part_key=?', (key, part_key))
+    return {'ok':True}
+
+
+def saga_add_part(key, title, year=None, imdb_id=None, movie_id=None, after=None):
+    folder = get_saga(key)
+    parts = folder['parts']
+    if movie_id is not None:
+        movie = get_movie(int(movie_id))
+        if movie['content_type']=='series':
+            raise ValueError('Escolha um filme do catálogo.')
+        title, year, imdb_id = movie['title'], str(movie['year'] or '')[:4], movie['imdb_id']
+        movie_id = movie['id']
+    title = str(title or '').strip()
+    if not 1 <= len(title) <= 250:
+        raise ValueError('Informe o título do filme.')
+    year = str(year or '').strip()
+    if year and not re.fullmatch(r'(?:18|19|20)\d{2}', year):
+        raise ValueError('Informe um ano válido.')
+    imdb_id = imdb_id_from_input(imdb_id) or None
+    candidate = {'title':title, 'year':year, 'imdb_id':imdb_id}
+    if any(same_part(p, candidate) or (movie_id and (p['movie'] or {}).get('id')==movie_id) for p in parts):
+        raise ValueError('Este filme já está na pasta.')
+    position = len(parts)
+    if after is not None:
+        indices = {p['part_key']:i+1 for i,p in enumerate(parts)}
+        if after and after not in indices:
+            raise ValueError('A ordem da pasta mudou. Abra a saga novamente.')
+        position = indices.get(after, 0)
+    with connection() as db:
+        customize(db, folder)
+        # Ao reinserir um capítulo original, recuperar também seus aliases e sua capa.
+        restored = db.execute('DELETE FROM saga_exclusions WHERE saga_key=? AND part_key=?',
+                              (key, saga_part_key(candidate))).rowcount
+        if not restored:
+            db.execute('INSERT INTO saga_parts(saga_key,title,year,imdb_id,movie_id,part_order) '
+                       'VALUES(?,?,?,?,?,?)', (key, title, year or None, imdb_id, movie_id, position))
+        parts.insert(position, candidate)
+        save_order(db, key, parts)
+    return {'ok':True}
+
 
 def saga_scan_tmdb(limit=6,offset=0):
     """TMDb: IMDb ID → filme → belongs_to_collection → todas as partes.
@@ -205,12 +323,13 @@ def saga_scan_tmdb(limit=6,offset=0):
             if len(entries)<2:continue
             slug='tmdb:'+str(cid)
             with connection() as db:
-                previous=db.execute('SELECT 1 FROM saga_folders WHERE saga_key=?',(slug,)).fetchone()
+                previous=db.execute('SELECT hidden,customized FROM saga_folders WHERE saga_key=?',(slug,)).fetchone()
+                if previous and previous['hidden']:continue
                 if not previous:
                     db.execute('INSERT INTO saga_folders(saga_key,name,source,tmdb_collection_id,created_at) VALUES(?,?,?,?,?)',
                                (slug,str(doc.get('name') or name)[:100],'tmdb',cid,now()))
                     new+=1
-                else:db.execute('UPDATE saga_folders SET name=? WHERE saga_key=?',(str(doc.get('name') or name)[:100],slug))
+                elif not previous['customized']:db.execute('UPDATE saga_folders SET name=? WHERE saga_key=?',(str(doc.get('name') or name)[:100],slug))
                 # Recolhe as partes; não remove as edições e avaliações próprias.
                 for i,p in enumerate(sorted(entries,key=lambda x:(x.get('release_date') or '9999',x.get('id') or 0))):
                     tmdb_id=p.get('id');title=p.get('title') or p.get('name')
