@@ -49,7 +49,7 @@ Open **Sorteios** and choose **＋ Criar sorteio**. Name the list, then search b
 
 Each list has its own card. Open it to play again, use **×** to remove a movie, or choose **Excluir sorteio** to delete the list. Changes are saved automatically. CineDuo treats every movie in the ranking as watched, even without a watch date. When you rank a movie from a saved list, it stays visible there but skips future rounds.
 
-- **Roleta** puts one title on each equal slice. Spin the wheel and watch it slow to a stop under the pointer.
+- **Roleta** puts one title on each equal slice. Click the center or **Girar roleta** to spin. The title under the fixed pointer wins when the wheel stops. With reduced motion enabled, the wheel turns more slowly.
 - **Garra** drops one numbered capsule per movie into the machine. Tap a capsule or use the arrows to aim. Press **Pegar bola** to lift it and reveal the movie inside.
 - **Cartas** deals one hidden card per movie. Turn over cards to eliminate them from this round. The final card flips automatically and wins.
 

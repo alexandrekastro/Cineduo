@@ -4,6 +4,7 @@
 
 - Added **Sorteios** with named lists for movies you want to see. Find movies by IMDb ID, link, or title, or add them manually. Ranked movies skip future rounds.
 - Added a spinning wheel with movie titles, a playable claw machine with numbered capsules, and a card game where the last movie wins.
+- Fixed instant wheel results with reduced motion enabled. Both the center and the spin button now start a visible spin, and the slice under the pointer determines the winner.
 - Saved draws are included in JSON backups. Restoring older backups preserves existing draws.
 - Added the optional `INICIAR_CELULAR.bat` launcher and private IPv4 links for the existing `--network` mode. The standard launcher still binds to localhost.
 - Replaced the browser prompt with an in-app folder editor. Create, rename, and delete folders, add catalog movies or pending titles, and choose their position in the sequence.

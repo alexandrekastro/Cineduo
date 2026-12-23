@@ -13,6 +13,20 @@ function wheelAngle(index,count){
   return -360*(index+.5)/count;
 }
 
+function normalizeDegrees(angle){
+  return (angle%360+360)%360;
+}
+
+function wheelIndex(angle,count){
+  // The top pointer is fixed. The slices move clockwise underneath it.
+  return Math.floor(normalizeDegrees(-angle)*count/360);
+}
+
+function spinAngle(start,target,t,reduced){
+  const travel=(reduced?360:1800)+normalizeDegrees(target-start);
+  return start+travel*(1-(1-t)**3);
+}
+
 // Two staggered rows for ten capsules. Positions are sorted along the rail
 // so the arrow keys and tapping a capsule both aim at the same target.
 function capsuleSlots(count){
@@ -43,12 +57,14 @@ const drawGame=(()=>{
     busy=false;
   }
 
-  function animate(duration,paint,done){
+  function animate(duration,paint,done,reducedDuration=0){
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const start=performance.now();
+    if(reduced)duration=reducedDuration;
+    let start;
     function step(now){
-      const t=reduced?1:Math.min(1,Math.max(0,(now-start)/duration));
-      paint(t);
+      start??=now;
+      const t=duration?Math.min(1,(now-start)/duration):1;
+      paint(t,reduced);
       if(t<1)frame=requestAnimationFrame(step);
       else done();
     }
@@ -131,19 +147,19 @@ const drawGame=(()=>{
       if(busy)return;
       lock(true);
       button.disabled=true;
-      const i=Math.floor(Math.random()*count);
-      const target=wheelAngle(i,count);
-      const delta=1800+((target-angle+360)%360);
+      const start=normalizeDegrees(angle);
+      const target=wheelAngle(Math.floor(Math.random()*count),count);
       document.querySelector('#draw-list .is-winner')?.classList.remove('is-winner');
       message().textContent='Girando…';
       const rotor=$('draw-rotor');
-      animate(4000,t=>{
-        rotor.setAttribute('transform',`rotate(${angle+delta*(1-(1-t)**3)})`);
+      // A requested spin remains visible with reduced motion, at a gentler speed.
+      animate(4000,(t,reduced)=>{
+        angle=spinAngle(start,target,t,reduced);
+        rotor.setAttribute('transform',`rotate(${angle})`);
       },()=>{
-        angle=target;
         button.disabled=false;
-        win(movies[i]);
-      });
+        win(movies[wheelIndex(angle,count)]);
+      },3000);
     };
   }
 
